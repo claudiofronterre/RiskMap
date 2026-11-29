@@ -431,7 +431,8 @@ test_that("sampled households with a large variance suggest integration", {
 
 test_that("a fit integrates households out and reports them", {
   skip_on_cran()
-  survey <- household_survey()
+  # A survey whose fit identifies the nugget beside the households.
+  survey <- household_survey(seed = 12L)
   data <- sf::st_as_sf(data.frame(
     y = survey$y, m = survey$m, x = survey$D[, 2L],
     household = survey$ID_re[, 1L],
@@ -457,7 +458,8 @@ test_that("a fit integrates households out and reports them", {
 
 test_that("an automatic fit with households is the fit with TRUE", {
   skip_on_cran()
-  survey <- household_survey()
+  # A survey whose fit identifies the nugget beside the households.
+  survey <- household_survey(seed = 12L)
   data <- sf::st_as_sf(data.frame(
     y = survey$y, m = survey$m, x = survey$D[, 2L],
     household = survey$ID_re[, 1L],

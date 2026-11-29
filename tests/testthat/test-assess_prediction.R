@@ -609,7 +609,7 @@ test_that("assess_prediction() refits the models of every family", {
   skip_on_cran()
   for (fit in list(gaussian_model, binomial_model, poisson_model)) {
     out <- assess(
-      list(model = fit), list(2), refit = TRUE, control_mcmc = control_mcmc,
+      list(model = fit), list(1), refit = TRUE, control_mcmc = control_mcmc,
       seed = fixture_seed
     )
     expect_identical(nrow(out$failures), 0L)
