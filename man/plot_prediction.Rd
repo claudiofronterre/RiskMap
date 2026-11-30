@@ -17,6 +17,7 @@ plot_prediction(
   breaks = NULL,
   north_arrow = FALSE,
   scale_bar = FALSE,
+  axes = FALSE,
   ...
 )
 
@@ -79,6 +80,9 @@ ggspatial package. Defaults to \code{FALSE}.}
 \item{scale_bar}{Logical. Add a scale bar, which needs the ggspatial
 package. Defaults to \code{FALSE}.}
 
+\item{axes}{Logical. Label the axes with longitude and latitude. Defaults
+to \code{FALSE}.}
+
 \item{...}{For \code{plot()}, the arguments of \code{plot_prediction()}. For
 \code{plot_prediction()}, arguments passed to the ggplot2 fill scale, for
 example \code{transform = "sqrt"} for skewed values.}
@@ -112,6 +116,10 @@ the same scale as the locations (\code{"mean"}, \code{"median"}, \code{"min"} or
 
 Outlines of the \code{boundaries} supplied to \code{\link[=predict.RiskMap]{predict.RiskMap()}} are drawn
 automatically on location-level maps.
+
+A figure has one north arrow, at its top right. With both scales, the
+scale bar is drawn once, on the locations, and with several maps it is
+drawn on each of them.
 }
 \examples{
 data(italy_sim)

@@ -494,6 +494,51 @@ test_that("a north arrow and a scale bar ask for ggspatial, and only they do", {
   expect_length(decorated$layers, length(plain$layers) + 2L)
 })
 
+test_that("a figure has one north arrow, and both scales one scale bar (#415)", {
+  skip_if_not_installed("ggspatial")
+  prediction <- predict(
+    gaussian_model, prediction_data, boundaries = st_sf(geometry = squares),
+    aggregate = "mean", summaries = c("mean", "sd"), seed = 1,
+    messages = FALSE
+  )
+  # The panels of the layers of a geom, 1 for the locations and 2 for the areas
+  panels <- function(map, geom) {
+    built <- ggplot2::ggplot_build(map)
+    is_geom <- vapply(map$layers, function(layer) inherits(layer$geom, geom),
+                      logical(1))
+    unlist(lapply(built$data[is_geom], function(data) {
+      as.integer(as.character(data$PANEL))
+    }))
+  }
+  both <- plot(prediction, spatial_scale = "both", north_arrow = TRUE,
+               scale_bar = TRUE)
+  expect_identical(panels(both, "GeomNorthArrow"), 2L)
+  expect_identical(panels(both, "GeomScaleBar"), 1L)
+
+  # Of several maps, only the one at the top right has the arrow.
+  arrows <- function(figure, n_maps) {
+    vapply(seq_len(n_maps), function(index) {
+      length(panels(figure[[index]], "GeomNorthArrow"))
+    }, integer(1))
+  }
+  two_columns <- plot(prediction, summaries = c("mean", "sd"),
+                      spatial_scale = "location", north_arrow = TRUE)
+  expect_identical(arrows(two_columns, 2L), c(0L, 1L))
+  one_column <- plot(prediction, summaries = c("mean", "sd"),
+                     spatial_scale = "both", north_arrow = TRUE)
+  expect_identical(arrows(one_column, 2L), c(1L, 0L))
+})
+
+test_that("axes are labelled only when asked for (#415)", {
+  prediction <- predict(gaussian_model, prediction_data, seed = 1,
+                        messages = FALSE)
+  expect_s3_class(plot(prediction)$theme$axis.text, "element_blank")
+  labelled <- plot(prediction, axes = TRUE)
+  expect_s3_class(labelled$theme$axis.text, "element_text")
+  expect_s3_class(labelled$theme$axis.ticks, "element_line")
+  expect_input_error(plot(prediction, axes = "yes"), "axes")
+})
+
 test_that("a threshold is found whatever the rounding of its last bits", {
   thresholds <- seq(0.1, 0.5, 0.1)
   expect_false(0.3 %in% thresholds)

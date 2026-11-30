@@ -49,6 +49,8 @@
 ##'   ggspatial package. Defaults to `FALSE`.
 ##' @param scale_bar Logical. Add a scale bar, which needs the ggspatial
 ##'   package. Defaults to `FALSE`.
+##' @param axes Logical. Label the axes with longitude and latitude. Defaults
+##'   to `FALSE`.
 ##' @param ... For `plot()`, the arguments of `plot_prediction()`. For
 ##'   `plot_prediction()`, arguments passed to the ggplot2 fill scale, for
 ##'   example `transform = "sqrt"` for skewed values.
@@ -72,6 +74,10 @@
 ##'
 ##' Outlines of the `boundaries` supplied to [predict.RiskMap()] are drawn
 ##' automatically on location-level maps.
+##'
+##' A figure has one north arrow, at its top right. With both scales, the
+##' scale bar is drawn once, on the locations, and with several maps it is
+##' drawn on each of them.
 ##'
 ##' @return A `ggplot` object. When several quantities, summaries or
 ##'   thresholds are requested, a `patchwork` object combining one `ggplot`
@@ -101,6 +107,7 @@ plot_prediction <- function(
     breaks = NULL,
     north_arrow = FALSE,
     scale_bar = FALSE,
+    axes = FALSE,
     ...) {
   check_supplied(x)
   check_plot_object(x, "RiskMap_prediction", "plot_prediction", "predict")
@@ -113,6 +120,7 @@ plot_prediction <- function(
   spatial_scale_given <- !identical(spatial_scale, "auto")
   check_plot_flag(north_arrow, "north_arrow")
   check_plot_flag(scale_bar, "scale_bar")
+  check_plot_flag(axes, "axes")
   if (north_arrow || scale_bar) {
     rlang::check_installed("ggspatial",
                            reason = "to draw a north arrow or a scale bar.")
@@ -168,18 +176,20 @@ plot_prediction <- function(
     }), recursive = FALSE)
   }
   if (length(maps) > 1L) {
-    maps <- lapply(maps, function(map) {
+    # Maps carry their legend on top, so two columns keep them readable.
+    layout_columns <- if (spatial_scale == "both") 1L else
+      min(2L, length(maps))
+    # The north arrow goes on the map at the top right of the figure.
+    maps <- lapply(seq_along(maps), function(index) {
+      map <- maps[[index]]
       plot_prediction(
         x, quantity = map$quantity, summaries = map$summaries,
         spatial_scale = spatial_scale, aggregate = aggregate,
         thresholds = map$thresholds, palette = palette, limits = limits,
-        breaks = breaks, north_arrow = north_arrow, scale_bar = scale_bar,
-        ...
+        breaks = breaks, north_arrow = north_arrow && index == layout_columns,
+        scale_bar = scale_bar, axes = axes, ...
       )
     })
-    # Maps carry their legend on top, so two columns keep them readable.
-    layout_columns <- if (spatial_scale == "both") 1L else
-      min(2L, length(maps))
     # Side margins keep neighbouring legends apart at book and report widths.
     return(patchwork::wrap_plots(maps, ncol = layout_columns) &
              theme(plot.margin = margin(4, 14, 4, 14)))
@@ -276,10 +286,31 @@ plot_prediction <- function(
       legend.justification = "center",
       strip.text = element_blank()
     )
-  if (north_arrow) {
-    map <- map + ggspatial::annotation_north_arrow(location = "tr")
+  if (axes) {
+    map <- map + theme(
+      axis.text = element_text(size = rel(0.8), colour = "grey30"),
+      axis.ticks = element_line(colour = "grey30"),
+      axis.ticks.length = unit(2, "pt"),
+      # Keeps the longitudes of neighbouring panels apart.
+      panel.spacing = unit(1, "lines")
+    )
   }
-  if (scale_bar) map <- map + ggspatial::annotation_scale(location = "bl")
+  # With both scales, one arrow and one scale bar serve the two panels, at the
+  # outer corners of the figure.
+  facet <- function(position) {
+    if (length(panels) > 1L) {
+      data.frame(.spatial_scale = factor(facet_levels[[position]],
+                                         levels = facet_levels))
+    }
+  }
+  if (north_arrow) {
+    map <- map + ggspatial::annotation_north_arrow(
+      data = facet(length(facet_levels)), location = "tr"
+    )
+  }
+  if (scale_bar) {
+    map <- map + ggspatial::annotation_scale(data = facet(1L), location = "bl")
+  }
   map
 }
 
