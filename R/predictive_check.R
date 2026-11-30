@@ -830,10 +830,14 @@ distribution_values <- function(values, n_values = 200L) {
 ##' observed one, and where there are many of them it can be 1, or near 1, for a
 ##' value that isn't unusual. See [assess_fit()].
 ##'
-##' The printed summary also says in how many distance classes the observed
-##' variogram is outside its joint envelope, where the observed distribution is,
-##' and, for binomial models, whether the prevalences are those of observations or
-##' of locations.
+##' The printed summary also says why there is no variogram when one was asked
+##' for and couldn't be calculated, and, for binomial models, whether the
+##' prevalences are those of observations or of locations. It doesn't say whether
+##' the observed distribution and variogram are inside their joint envelopes,
+##' which depends on how wide the envelopes are. [plot_predictive_check()] draws
+##' the envelopes, with the observed curve in another colour where it is outside
+##' them, and the `outside` columns of the result of [assess_fit()] record where
+##' it is.
 ##'
 ##' @seealso [assess_fit()], and [to_table()] for a table to render.
 ##' @method summary RiskMap_predictive_check
@@ -898,7 +902,7 @@ at_or_above <- function(simulated, observed) {
 ##'
 ##' @description Prints the models, the number of simulated datasets and, for
 ##'   each model and statistic, where the observed value lies among the simulated
-##'   ones, with what the joint envelopes show.
+##'   ones.
 ##'
 ##' @param x The result of [assess_fit()], or its summary.
 ##' @param ... Not used, and an error if given, so that a misspelt argument
@@ -921,8 +925,9 @@ print.summary.RiskMap_predictive_check <- function(x, ...) {
   # Some of the columns print as a data frame.
   if (!is_whole_check_summary(x)) return(NextMethod())
   check_dots_unused(...)
-  out_print(c(out_rule("Simulated and observed data"),
-              format_check_summary(x)))
+  lines <- format_check_summary(x)
+  if (!length(lines)) lines <- format_no_statistics(attr(x, "check"))
+  out_print(c(out_rule("Simulated and observed data"), lines))
   invisible(x)
 }
 
@@ -959,14 +964,14 @@ format_predictive_check <- function(x) {
     c(i = paste0(out_fun("plot_predictive_check"), " draws ",
                  join_words(drawn), "."))
   }
+  lines <- format_check_summary(summary(x))
   c(out_rule("Simulated and observed data"),
     out_text(setting),
-    "",
-    format_check_summary(summary(x)),
+    if (length(lines)) c("", lines),
     if (length(hint)) c("", out_bullets(hint)))
 }
 
-##' The lines of the table of a predictive check and of its envelopes
+##' The lines of the table of a predictive check and of its notes
 ##' @noRd
 format_check_summary <- function(x) {
   settings <- attr(x, "check")
@@ -977,10 +982,25 @@ format_check_summary <- function(x) {
   }
   notes <- c(about_statistics,
              format_check_unit(settings),
-             format_check_variogram(settings),
-             format_check_distribution(settings$distribution, settings))
+             format_missing_variogram(settings))
   c(if (nrow(x)) c(format_check_tables(x), ""),
     if (length(notes)) out_bullets(c(out_as_bullets(notes, "i"), format_check_missing(x))))
+}
+
+##' The summary of a predictive check without statistics that are numbers, which
+##' says what is drawn instead
+##' @noRd
+format_no_statistics <- function(settings) {
+  drawn <- c(distribution = "the distribution",
+             variogram = "the variogram")[drawn_types(settings)]
+  drawn <- drawn[!is.na(drawn)]
+  out_bullets(c(i = paste0(
+    "There are no statistics that are numbers",
+    if (length(drawn)) {
+      paste0(", and ", out_fun("plot_predictive_check"), " draws ",
+             join_words(drawn))
+    }, "."
+  )))
 }
 
 ##' One table for each statistic, when there are several models, or one for all
@@ -1023,51 +1043,13 @@ format_check_unit <- function(settings) {
          }, ".")
 }
 
-##' Where the variograms are outside their envelopes
+##' Why a variogram that was asked for is missing
 ##' @noRd
-format_check_variogram <- function(settings) {
-  variogram <- settings$variogram
-  if (!"variogram" %in% settings$types) return(NULL)
-  if (is.null(variogram)) {
-    return(paste0("There is no variogram, because ",
-                  missing_variogram(settings$breaks), "."))
+format_missing_variogram <- function(settings) {
+  if (!"variogram" %in% settings$types || !is.null(settings$variogram)) {
+    return(NULL)
   }
-  models <- unique(variogram$model)
-  outside <- vapply(models, function(name) {
-    sum(variogram$outside[variogram$model == name])
-  }, integer(1))
-  n_classes <- sum(variogram$model == models[1L])
-  counts <- if (length(models) == 1L) {
-    as.character(outside)
-  } else {
-    join_words(paste0(outside, " (", models, ")"))
-  }
-  paste0("The observed variogram of the residuals is outside the ",
-         100 * settings$level, "% joint envelope in ", counts, " of ", n_classes,
-         " distance classes.")
-}
-
-##' Whether the distributions are inside their envelopes
-##' @noRd
-format_check_distribution <- function(distribution, settings) {
-  if (is.null(distribution)) return(NULL)
-  models <- unique(distribution$model)
-  outside <- vapply(models, function(name) {
-    any(distribution$outside[distribution$model == name])
-  }, logical(1))
-  several <- length(models) > 1L
-  envelope <- paste0("the ", 100 * settings$level, "% joint envelope")
-  values <- switch(settings$quantity, prevalence = "prevalences",
-                   rate = "rates", "values")
-  of_models <- function(which) {
-    if (several) paste0(" for ", join_words(models[which]))
-  }
-  if (!any(outside)) {
-    return(paste0("The observed distribution is inside ", envelope, "."))
-  }
-  paste0("The observed distribution is outside ", envelope, " at some ", values,
-         of_models(outside),
-         if (!all(outside)) paste0(", and inside it", of_models(!outside)), ".")
+  paste0("There is no variogram, because ", missing_variogram(settings$breaks), ".")
 }
 
 ##' The labels of the statistics, those given by name spelt out

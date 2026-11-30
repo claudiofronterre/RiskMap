@@ -1849,6 +1849,12 @@ proportion at or above the observed one, `to_table()` tabulates them, and
 the variogram, by default the first of them that was calculated. There is no test and no mark that a model passes. An observed
 statistic is unusual when it is outside the 95% interval. The proportion at or
 above it counts ties, so it can be 1 for a value that isn't unusual.
+- The printed check and its summary don't say whether the observed distribution
+and variogram are inside their joint envelopes, which depends on how wide the
+envelopes are (#416). `plot_predictive_check()` draws them, and the `outside`
+columns of `$distribution` and `$variogram` record where the observed curve is.
+The printed summary of a check without statistics that are numbers says what
+`plot_predictive_check()` draws.
 - `?assessment` says which function answers which question about a model.
 
 ## Cross validation
