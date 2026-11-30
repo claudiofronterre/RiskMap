@@ -1,8 +1,7 @@
 # Print the assessment of models against simulated data
 
 Prints the models, the number of simulated datasets and, for each model
-and statistic, where the observed value lies among the simulated ones,
-with what the joint envelopes show.
+and statistic, where the observed value lies among the simulated ones.
 
 ## Usage
 
