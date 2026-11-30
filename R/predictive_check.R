@@ -830,8 +830,9 @@ distribution_values <- function(values, n_values = 200L) {
 ##' observed one, and where there are many of them it can be 1, or near 1, for a
 ##' value that isn't unusual. See [assess_fit()].
 ##'
-##' The printed summary also says why there is no variogram when one was asked
-##' for and couldn't be calculated, and, for binomial models, whether the
+##' The printed summary also says what [plot_predictive_check()] draws when there
+##' are no statistics that are numbers, why there is no variogram when one was
+##' asked for and couldn't be calculated, and, for binomial models, whether the
 ##' prevalences are those of observations or of locations. It doesn't say whether
 ##' the observed distribution and variogram are inside their joint envelopes,
 ##' which depends on how wide the envelopes are. [plot_predictive_check()] draws
@@ -925,9 +926,8 @@ print.summary.RiskMap_predictive_check <- function(x, ...) {
   # Some of the columns print as a data frame.
   if (!is_whole_check_summary(x)) return(NextMethod())
   check_dots_unused(...)
-  lines <- format_check_summary(x)
-  if (!length(lines)) lines <- format_no_statistics(attr(x, "check"))
-  out_print(c(out_rule("Simulated and observed data"), lines))
+  out_print(c(out_rule("Simulated and observed data"),
+              format_check_summary(x, drawn = TRUE)))
   invisible(x)
 }
 
@@ -972,35 +972,42 @@ format_predictive_check <- function(x) {
 }
 
 ##' The lines of the table of a predictive check and of its notes
+##'
+##' @param drawn Whether to say what is drawn instead of statistics, when the
+##'   check has none that are numbers. The print of the check itself says what is
+##'   drawn in any case.
 ##' @noRd
-format_check_summary <- function(x) {
+format_check_summary <- function(x, drawn = FALSE) {
   settings <- attr(x, "check")
   about_statistics <- if (nrow(x)) {
     paste0("At or above is the percentage of simulated values that are equal to ",
            "the observed one or above it. An observed value outside the 95% ",
            "interval is unusual for the model, and 50% is not a target.")
   }
-  notes <- c(about_statistics,
+  notes <- c(if (drawn) format_no_statistics(settings),
+             about_statistics,
              format_check_unit(settings),
              format_missing_variogram(settings))
   c(if (nrow(x)) c(format_check_tables(x), ""),
     if (length(notes)) out_bullets(c(out_as_bullets(notes, "i"), format_check_missing(x))))
 }
 
-##' The summary of a predictive check without statistics that are numbers, which
-##' says what is drawn instead
+##' That a predictive check has no statistics that are numbers, and what is drawn
+##' instead
+##'
+##' Whether the check has them, and not whether a summary has rows, which a
+##' subset of it may not.
 ##' @noRd
 format_no_statistics <- function(settings) {
+  if ("statistic" %in% settings$types) return(NULL)
   drawn <- c(distribution = "the distribution",
              variogram = "the variogram")[drawn_types(settings)]
   drawn <- drawn[!is.na(drawn)]
-  out_bullets(c(i = paste0(
-    "There are no statistics that are numbers",
-    if (length(drawn)) {
-      paste0(", and ", out_fun("plot_predictive_check"), " draws ",
-             join_words(drawn))
-    }, "."
-  )))
+  paste0("There are no statistics that are numbers",
+         if (length(drawn)) {
+           paste0(", and ", out_fun("plot_predictive_check"), " draws ",
+                  join_words(drawn))
+         }, ".")
 }
 
 ##' One table for each statistic, when there are several models, or one for all
