@@ -35,10 +35,15 @@ hardly have an extreme one. It counts the simulated values equal to the
 observed one, and where there are many of them it can be 1, or near 1, for a
 value that isn't unusual. See \code{\link[=assess_fit]{assess_fit()}}.
 
-The printed summary also says in how many distance classes the observed
-variogram is outside its joint envelope, where the observed distribution is,
-and, for binomial models, whether the prevalences are those of observations or
-of locations.
+The printed summary also says what \code{\link[=plot_predictive_check]{plot_predictive_check()}} draws when there
+are no statistics that are numbers, why there is no variogram when one was
+asked for and couldn't be calculated, and, for binomial models, whether the
+prevalences are those of observations or of locations. It doesn't say whether
+the observed distribution and variogram are inside their joint envelopes,
+which depends on how wide the envelopes are. \code{\link[=plot_predictive_check]{plot_predictive_check()}} draws
+the envelopes, with the observed curve in another colour where it is outside
+them, and the \code{outside} columns of the result of \code{\link[=assess_fit]{assess_fit()}} record where
+it is.
 }
 \seealso{
 \code{\link[=assess_fit]{assess_fit()}}, and \code{\link[=to_table]{to_table()}} for a table to render.

@@ -113,13 +113,15 @@ test_that("a model whose covariates leave no residuals has no variogram", {
   expect_warning(alone <- assess_fit(fit, nsim = 19, seed = 1),
                  "as many coefficients")
   expect_null(alone$variogram)
-  expect_output(print(alone), "inside|outside")
+  printed <- squish(capture.output(print(alone)))
+  expect_match(printed, "There is no variogram, because the covariates leave no residuals")
+  expect_match(printed, "draws the statistics and the distribution\\.")
   expect_input_error(plot(alone, type = "variogram"), "x", "leave no residuals")
 
   # Asked for alone, there is nothing to draw.
   expect_warning(only <- assess_fit(fit, "variogram", nsim = 19, seed = 1),
                  "as many coefficients")
-  printed <- gsub("\\s+", " ", paste(capture.output(print(only)), collapse = " "))
+  printed <- squish(capture.output(print(only)))
   expect_match(printed, "There is no variogram, because the covariates leave no residuals")
   expect_no_match(printed, "draws")
   expect_output(print(summary(only)), "There is no variogram")
@@ -130,6 +132,11 @@ test_that("a model whose covariates leave no residuals has no variogram", {
     "as many coefficients"
   )
   expect_match(plot(both)$labels$y, "at or below")
+  # Its summary says what is drawn, besides why the variogram is missing.
+  printed <- squish(capture.output(print(summary(both))))
+  expect_match(printed, "`plot_predictive_check()` draws the distribution.",
+               fixed = TRUE)
+  expect_match(printed, "There is no variogram, because the covariates leave no residuals")
 
   # What isn't asked for isn't calculated, so nothing warns that it is missing.
   expect_no_warning(assess_fit(fit, "sd", nsim = 19, seed = 1))
@@ -291,6 +298,13 @@ test_that("binomial observations are added up only if they are individuals", {
   expect_no_match(printed(checked), "prevalences")
   expect_no_match(printed(assess_fit(binary_twice, "variogram", nsim = 19,
                                      seed = 1)), "prevalences are")
+  # A note on the prevalences doesn't hide that the check has no statistics.
+  curve <- printed(assess_fit(fit, "distribution", nsim = 19, seed = 1))
+  expect_match(curve, "The prevalences are those of the observations.",
+               fixed = TRUE)
+  expect_match(curve, paste("There are no statistics that are numbers, and",
+                            "`plot_predictive_check()` draws the distribution."),
+               fixed = TRUE)
 })
 
 test_that("the distribution is the empirical one, with its joint envelope", {
@@ -422,7 +436,13 @@ test_that("the distribution and the variogram are calculated if asked for", {
   expect_output(print(alone), "draws\\s+the\\s+variogram")
   expect_false(any(grepl("At or above|distribution",
                          capture.output(print(alone)))))
-  expect_output(print(summary(alone)), "The observed variogram")
+  # Nor does its summary, which says what is drawn instead.
+  expect_match(squish(capture.output(print(summary(alone)))),
+               "There are no statistics that are numbers, and `plot_predictive_check()` draws the variogram.",
+               fixed = TRUE)
+  # Without a table, a single blank line separates the setting from the hint.
+  lines <- capture.output(print(alone))
+  expect_false(any(lines[-1L] == "" & lines[-length(lines)] == ""))
   expect_input_error(to_table(alone), "object", "no statistics")
   expect_input_error(plot(alone, type = "statistic"), "type", "numbers")
   expect_input_error(plot(alone, type = "distribution"), "type",
@@ -600,6 +620,10 @@ test_that("summary() and to_table() say where the observed values lie", {
   expect_identical(to_table(checked), to_table(summarised))
   expect_match(to_table(checked), "95% interval", all = FALSE)
   expect_input_error(to_table(summarised[1:3]), "object")
+  # A subset without rows is not a check without statistics.
+  none <- summarised[summarised$at_or_above > 1, ]
+  expect_identical(nrow(none), 0L)
+  expect_no_match(squish(capture.output(print(none))), "no statistics")
   expect_input_error(to_table(checked, digits = -1), "digits")
   expect_error(summary(checked, level = 0.9), class = "riskmap_error_input")
 })
@@ -617,6 +641,10 @@ test_that("an assessment of fits prints", {
                     seed = 1)
   expect_snapshot(print(two))
   expect_snapshot(print(summary(assess_fit(constant, nsim = 19, seed = 1))))
+  # Whether a curve is inside its envelope depends on how wide that is, which
+  # the plot shows and the print doesn't.
+  expect_false(any(grepl("envelope", capture.output(print(two)))))
+  expect_false(any(grepl("envelope", capture.output(print(summary(two))))))
   # Some columns of the summary print as a data frame.
   expect_output(print(summary(checked)[1:3]), "statistic +observed")
   expect_error(print(checked, digits = 2), class = "riskmap_error_input")
