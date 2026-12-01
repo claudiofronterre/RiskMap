@@ -8,9 +8,9 @@
 An sf object with 116 rows and 6 variables:
 \describe{
 \item{Locality}{Name of the place of the sampled location.}
-\item{An.coluzzii}{Counts of \emph{Anopheles coluzzii}.}
-\item{An.gambiae}{Counts of \emph{Anopheles gambiae}.}
-\item{Total}{Total counts of \emph{Anopheles coluzzii} and \emph{Anopheles gambiae}.}
+\item{An.coluzzii}{number of \emph{Anopheles coluzzii} identified at the location.}
+\item{An.gambiae}{number of \emph{Anopheles gambiae} identified at the location, never zero.}
+\item{Total}{sum of \code{An.coluzzii} and \code{An.gambiae}.}
 \item{elevation}{Elevation in meters of the sampled location.}
 \item{geometry}{Simple feature geometry (POINT) giving the sampling coordinates in metres}
 }
@@ -24,8 +24,11 @@ mosquitoes. \emph{Evolutionary Applications}, 8 (4), 326-345.
 data(anopheles)
 }
 \description{
-Counts of \emph{Anopheles gambiae} and
-\emph{Anopheles coluzzii} in Southern Cameroon.
+Numbers of \emph{Anopheles gambiae} and \emph{Anopheles coluzzii}
+identified among the mosquitoes collected at 116 locations in Southern
+Cameroon where \emph{An. gambiae} was found. The data are a subset of a database
+compiled from published and unpublished studies, and do not record how the
+mosquitoes were collected or with what effort.
 }
 \details{
 The coordinate reference system is WGS 84 / UTM zone 32N
