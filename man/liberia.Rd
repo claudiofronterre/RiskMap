@@ -3,16 +3,18 @@
 \docType{data}
 \name{liberia}
 \alias{liberia}
-\title{River-blindness in Liberia}
+\title{River blindness in Liberia}
 \format{
-A data frame with 90 rows and 6 variables:
+A data frame with 90 rows and 7 variables:
 \describe{
-\item{lat}{latitude of the of sampled villages.}
+\item{lat}{latitude of the sampled villages.}
 \item{long}{longitude of the sampled villages.}
-\item{ntest}{number of tested people for the presence nodules.}
-\item{npos}{number of people that tested positive for the presence of nodules.}
+\item{ntest}{number of people examined for nodules.}
+\item{npos}{number of people with palpable nodules.}
 \item{elevation}{the elevation in meters of the sampled village.}
 \item{log_elevation}{the log-transformed elevation in meters of the sampled village.}
+\item{coast_km}{distance in kilometres from the village to the nearest
+coastline, computed from the Natural Earth 1:10 million coastline.}
 }
 }
 \source{
@@ -26,7 +28,13 @@ Onchocerciasis Control: (2) Pre-Control Endemicity Levels and Estimated Number I
 data(liberia)
 }
 \description{
-Counts of reported onchocerciasis (or river blindness)
-cases from 90 villages sampled across Liberia.
+Numbers of people examined for onchocercal nodules, and of
+those with palpable nodules, in 90 villages across Liberia, from the
+surveys of the Rapid Epidemiological Mapping of Onchocerciasis (REMO).
+}
+\details{
+\code{coast_km} is the distance on the sphere to the nearest line of
+the Natural Earth 1:10 million coastline, which is in the public domain,
+computed with sf by \code{data-raw/liberia.R} in the source repository.
 }
 \keyword{datasets}

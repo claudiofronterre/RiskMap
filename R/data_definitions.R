@@ -38,8 +38,11 @@ NULL
 
 
 ##' @title *Anopheles* mosquitoes in Southern Cameroon
-##' @description Counts of *Anopheles gambiae* and
-##' *Anopheles coluzzii* in Southern Cameroon.
+##' @description Numbers of *Anopheles gambiae* and *Anopheles coluzzii*
+##' identified among the mosquitoes collected at 116 locations in Southern
+##' Cameroon where *An. gambiae* was found. The data are a subset of a database
+##' compiled from published and unpublished studies, and do not record how the
+##' mosquitoes were collected or with what effort.
 ##' @docType data
 ##' @keywords datasets
 ##' @name anopheles
@@ -47,9 +50,9 @@ NULL
 ##' @format An sf object with 116 rows and 6 variables:
 ##' \describe{
 ##'  \item{Locality}{Name of the place of the sampled location.}
-##'  \item{An.coluzzii}{Counts of *Anopheles coluzzii*.}
-##'  \item{An.gambiae}{Counts of *Anopheles gambiae*.}
-##'  \item{Total}{Total counts of *Anopheles coluzzii* and *Anopheles gambiae*.}
+##'  \item{An.coluzzii}{number of *Anopheles coluzzii* identified at the location.}
+##'  \item{An.gambiae}{number of *Anopheles gambiae* identified at the location, never zero.}
+##'  \item{Total}{sum of `An.coluzzii` and `An.gambiae`.}
 ##'  \item{elevation}{Elevation in meters of the sampled location.}
 ##'  \item{geometry}{Simple feature geometry (POINT) giving the sampling coordinates in metres}
 ##' }
@@ -140,22 +143,28 @@ NULL
 ##'   coordinates of the data varies by up to about 1.4% over Italy.
 NULL
 
-##' @title River-blindness in Liberia
-##' @description Counts of reported onchocerciasis (or river blindness)
-##' cases from 90 villages sampled across Liberia.
+##' @title River blindness in Liberia
+##' @description Numbers of people examined for onchocercal nodules, and of
+##' those with palpable nodules, in 90 villages across Liberia, from the
+##' surveys of the Rapid Epidemiological Mapping of Onchocerciasis (REMO).
 ##' @docType data
 ##' @keywords datasets
 ##' @name liberia
 ##' @usage data(liberia)
-##' @format A data frame with 90 rows and 6 variables:
+##' @format A data frame with 90 rows and 7 variables:
 ##' \describe{
-##'  \item{lat}{latitude of the of sampled villages.}
+##'  \item{lat}{latitude of the sampled villages.}
 ##'  \item{long}{longitude of the sampled villages.}
-##'  \item{ntest}{number of tested people for the presence nodules.}
-##'  \item{npos}{number of people that tested positive for the presence of nodules.}
+##'  \item{ntest}{number of people examined for nodules.}
+##'  \item{npos}{number of people with palpable nodules.}
 ##'  \item{elevation}{the elevation in meters of the sampled village.}
 ##'  \item{log_elevation}{the log-transformed elevation in meters of the sampled village.}
+##'  \item{coast_km}{distance in kilometres from the village to the nearest
+##'    coastline, computed from the Natural Earth 1:10 million coastline.}
 ##' }
+##' @details `coast_km` is the distance on the sphere to the nearest line of
+##'   the Natural Earth 1:10 million coastline, which is in the public domain,
+##'   computed with sf by `data-raw/liberia.R` in the source repository.
 ##' @source Zouré, H. G. M., Noma, M., Tekle, Afework, H., Amazigo, U. V., Diggle,
 ##' P. J., Giorgi, E., and Remme, J. H. F. (2014). The Geographic Distribution of
 ##' Onchocerciasis in the 20 Participating Countries of the African Programme for

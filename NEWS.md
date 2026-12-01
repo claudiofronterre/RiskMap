@@ -147,3 +147,13 @@ in the source repository.
   of `set_control_mcml()`, `crs_distortion()` and the spatial indicator of
   `assess_extrapolation()` are experimental and may change in a minor release,
   as their help pages say.
+
+### Datasets
+
+- `liberia` has a column `coast_km`, the distance in kilometres from each
+  village to the coast, and its help page now says that the counts are of
+  people examined for nodules and of those with nodules, not of reported cases.
+- The help page of `anopheles` says that the counts are the numbers of each
+  species identified at places where *An. gambiae* was found, from a database
+  compiled from published and unpublished studies that does not record how the
+  mosquitoes were collected or with what effort.
