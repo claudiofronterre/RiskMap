@@ -74,10 +74,6 @@
 ##' Outlines of the `boundaries` supplied to [predict.RiskMap()] are drawn
 ##' automatically on location-level maps.
 ##'
-##' The legend sits just above the map. Maps of grid cells or areas have a
-##' margin of 1% around their outlines, and maps of points the usual margin
-##' of 5%, so that no point is cut.
-##'
 ##' @return A `ggplot` object. When several quantities, summaries or
 ##'   thresholds are requested, a `patchwork` object combining one `ggplot`
 ##'   per map.
@@ -278,26 +274,9 @@ plot_prediction <- function(
     theme_void() +
     theme(
       legend.position = "top",
-      # Centred across the map and at the bottom of its row, so that the
-      # space a map of fixed shape leaves goes above the legend, not between
-      # the legend and the map.
-      legend.justification = c(0.5, 0),
-      legend.box.spacing = unit(4, "pt"),
+      legend.justification = "center",
       strip.text = element_blank()
     )
-  # Cells and areas get a margin of 1%, enough to keep their outer outlines
-  # whole. Points keep the usual 5%, so that those at the edge are not cut.
-  # The margin is set on the position scales, since a coord_sf() would be
-  # replaced, with a message, by the one that each later geom_sf() brings.
-  drawn_as_points <- vapply(panels, function(panel) {
-    metadata <- attr(panel$data, "grid_metadata", exact = TRUE)
-    !isTRUE(panel$polygon) &&
-      !(!is.null(metadata) && identical(metadata$cell_shape, "square"))
-  }, logical(1))
-  if (!any(drawn_as_points)) {
-    map <- map + scale_x_continuous(expand = expansion(mult = 0.01)) +
-      scale_y_continuous(expand = expansion(mult = 0.01))
-  }
   if (north_arrow) {
     map <- map + ggspatial::annotation_north_arrow(location = "tr")
   }
