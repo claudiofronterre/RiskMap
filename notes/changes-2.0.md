@@ -189,6 +189,21 @@ transparent.
 instead of teal to magenta. The two sides of zero were nearly the same colour in
 red-green colour blindness, and they now have the same lightness.
 
+- In `plot_prediction()`, the coefficient of variation has a single-hue green
+palette of its own. It shared the purple palette of the standard deviation and
+the width of the interval, which are absolute, so maps of the width and the CV
+side by side read as one quantity, as on Figure 4.3 of the MBG book, where
+near the coast the width is smallest and the CV largest.
+- The legend of a prediction map sits at the bottom of its row, 4 points above
+the map, and maps of grid cells or areas have a margin of 1% around their
+outlines. The space that a map of fixed shape leaves in its cell went partly
+between the legend and the map, and ggplot2 added 5% of the map's extent
+around it. Maps of points keep that margin, so that points at the edge are
+not cut. The margin is set on the position scales rather than through
+`coord_sf(expand = FALSE)`, which each later `geom_sf()` layer, such as
+survey locations, would replace with a message, and a margin of 1% rather
+than none keeps the outer outlines whole.
+
 ## Datasets
 - Apart from `liberia`, all datasets are now in an simple features (sf) format.
 - `anopheles` is now in WGS 84 / UTM zone 32N (EPSG:32632), where it was in
@@ -216,7 +231,25 @@ covariate. Population was said to be in thousands, but it is about one
 hundredth of the density in people per square kilometre, as people per
 WorldPop cell of 3 arc-seconds. The script `data-raw/tz_covariates.R` records
 the change.
-- `?liberia` spells river blindness correctly.
+- `liberia` has a column `coast_km`, the distance in kilometres from each
+village to the nearest line of the Natural Earth 1:10 million coastline, which
+is in the public domain. It is computed in longitude and latitude with sf and
+s2, against the whole coastline, because cropping the coastline to Liberia
+changes some distances by up to 6 km where the nearest sea is across a border.
+The script `data-raw/liberia.R` records the computation, and also drops the
+attributes `spec` and `problems` that readr had left on the data. The other
+columns are unchanged. The MBG book uses the column in the Liberia models of
+Chapters 3 and 4.
+- `?liberia` is titled "River blindness in Liberia", and describes `ntest` and
+`npos` as the numbers of people examined for nodules and of those with
+palpable nodules, from the REMO surveys, where it said they were reported
+cases of onchocerciasis.
+- `?anopheles` says that the counts are the numbers of each species identified
+among the mosquitoes collected at 116 places where *An. gambiae* was found
+(so `An.gambiae` is never 0), from a database compiled from published and
+unpublished studies (Tene Fossog et al. 2015), and that the data do not record
+how the mosquitoes were collected or with what effort. It said only that they
+were counts.
 
 ## Coordinate reference systems
 
@@ -466,6 +499,15 @@ and the corner plot are unchanged, and patchwork arranges any other set of
 panels in up to three columns. Asking for no panel stops. One panel is
 `plot(x, parameters = "phi", pairs = character())`, since `pairs` defaults to
 every joint profile.
+
+- The axes of a joint profile span its 95% region, the estimate and the
+profile and Wald intervals of its two parameters, to the next point of the
+grid on each side, and
+the marginal panels of the corner plot share them. They spanned the whole
+grid, which reaches the 99% region of the marginal profiles so that the 95%
+region is closed, and left a large empty area crossed only by the ridges,
+as for the scale and variance of Liberia's model in Chapter 3 of the MBG
+book. The grid and the regions are unchanged.
 
 - `profile()` and `plot_profile()` take a pair as two names, as in
 `list(c("sigma2", "phi"))`, or as one, as in `"sigma2:phi"`, the name of its
@@ -1849,6 +1891,12 @@ proportion at or above the observed one, `to_table()` tabulates them, and
 the variogram, by default the first of them that was calculated. There is no test and no mark that a model passes. An observed
 statistic is unusual when it is outside the 95% interval. The proportion at or
 above it counts ties, so it can be 1 for a value that isn't unusual.
+- The printed check and its summary don't say whether the observed distribution
+and variogram are inside their joint envelopes, which depends on how wide the
+envelopes are (#416). `plot_predictive_check()` draws them, and the `outside`
+columns of `$distribution` and `$variogram` record where the observed curve is.
+The printed summary of a check without statistics that are numbers says what
+`plot_predictive_check()` draws.
 - `?assessment` says which function answers which question about a model.
 
 ## Cross validation

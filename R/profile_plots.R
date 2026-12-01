@@ -13,9 +13,13 @@
 ##' at the 50%, 80% and 95% levels of a chi-squared distribution on two
 ##' degrees of freedom, the estimate, and the ridges of the two marginal
 ##' profiles (the value of one parameter that maximises the likelihood for
-##' each value of the other). With one joint profile and both its marginal
-##' profiles, the panels are arranged as a corner plot. Variances and the
-##' scale are shown on a logarithmic axis.
+##' each value of the other). Its axes span the 95% region, the estimate and
+##' the profile and Wald intervals of the two parameters, to the next point of
+##' the grid on each side, so the parts of the grid and the ridges beyond are
+##' not shown. With one joint profile and both its marginal profiles, the
+##' panels are arranged as a corner plot, and the marginal panels share the
+##' axes of the joint profile. Variances and the scale are shown on a
+##' logarithmic axis.
 ##'
 ##' With `scale = "deviance"`, the panels show the profile deviance instead,
 ##' twice the drop in the log-likelihood from its maximum, which is minus
@@ -287,7 +291,38 @@ plot_joint_profile <- function(x, pair_name, axis = profile_axis("loglik", x$lev
   if (!grepl("^beta\\.", pair[2])) {
     plot <- plot + ggplot2::scale_y_log10(labels = plain_number_labels())
   }
-  plot + ggplot2::coord_cartesian(xlim = range(surface$first), ylim = range(surface$second), expand = FALSE)
+  limits <- joint_profile_limits(x, pair_name)
+  plot + ggplot2::coord_cartesian(xlim = limits[[1]], ylim = limits[[2]], expand = FALSE)
+}
+
+##' Limits of the axes of a joint profile, on the scale shown to the user
+##'
+##' The grid of a joint profile reaches beyond its 95% region, the outermost
+##' region drawn, so that the region is closed where the likelihood allows.
+##' The axes span the grid points inside that region, the estimate and the
+##' profile and Wald intervals of the marginal panels, and one grid point
+##' beyond them on each side, within the grid. The ridges and the rest of the
+##' grid are clipped.
+##' @noRd
+joint_profile_limits <- function(x, pair_name) {
+  joint <- x$joint[[pair_name]]
+  pair <- attr(joint, "pair")
+  joint <- joint[is.finite(joint$deviance), ]
+  inside <- joint$deviance <= stats::qchisq(0.95, 2)
+  lapply(1:2, function(j) {
+    values <- profile_natural(pair[j], joint[[c("first", "second")[j]]])
+    grid <- sort(unique(values))
+    interval <- x$intervals[x$intervals$parameter == pair[j], ]
+    shown <- c(values[inside],
+               profile_natural(pair[j], x$estimate[[pair[j]]]),
+               interval$profile_lower, interval$profile_upper,
+               interval$wald_lower, interval$wald_upper)
+    shown <- shown[is.finite(shown)]
+    below <- grid[grid < min(shown)]
+    above <- grid[grid > max(shown)]
+    c(if (length(below)) max(below) else min(grid),
+      if (length(above)) min(above) else max(grid))
+  })
 }
 
 ##' Ridges of the marginal profiles of a pair, on the scale shown to the user
@@ -326,10 +361,10 @@ arrange_profile_panels <- function(x, marginal, joint,
     pair <- attr(x$joint[[names(joint)]], "pair")
     if (all(pair %in% names(marginal))) {
       others <- marginal[setdiff(names(marginal), pair)]
-      # The marginal panels share the joint panel's ranges so the axes line up.
-      grid <- x$joint[[names(joint)]]
-      first_range <- range(profile_natural(pair[1], grid$first))
-      second_range <- range(profile_natural(pair[2], grid$second))
+      # The marginal panels share the joint panel's limits so the axes line up.
+      limits <- joint_profile_limits(x, names(joint))
+      first_range <- limits[[1]]
+      second_range <- limits[[2]]
       first_panel <- suppressMessages(marginal[[pair[1]]] +
         ggplot2::coord_cartesian(xlim = first_range, ylim = axis$limits, expand = FALSE))
       second_panel <- suppressMessages(marginal[[pair[2]]] +

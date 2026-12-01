@@ -30,9 +30,6 @@
       i At or above is the percentage of simulated values that are equal to the
         observed one or above it. An observed value outside the 95% interval is
         unusual for the model, and 50% is not a target.
-      i The observed variogram of the residuals is outside the 95% joint envelope in
-        0 (constant) and 0 (line) of 13 distance classes.
-      i The observed distribution is inside the 95% joint envelope.
       
       i `plot_predictive_check()` draws the statistics, the distribution and the
         variogram.
@@ -52,7 +49,4 @@
       i At or above is the percentage of simulated values that are equal to the
         observed one or above it. An observed value outside the 95% interval is
         unusual for the model, and 50% is not a target.
-      i The observed variogram of the residuals is outside the 95% joint envelope in
-        0 of 13 distance classes.
-      i The observed distribution is inside the 95% joint envelope.
 

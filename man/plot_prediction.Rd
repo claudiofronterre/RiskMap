@@ -58,10 +58,11 @@ each, arranged like several summaries.}
 
 \item{palette}{Colour palette. \code{NULL} selects a default that depends on
 what the map shows: a calm-to-alarm sequential palette for predicted
-levels, a single-hue palette for uncertainty (\code{"sd"}, \code{"cv"},
-\code{"interval_width"}), a blue-to-red palette centred at 0.5 for exceedance
-probabilities, and a palette centred at zero for signed effects such as
-\code{"spatial"} and \code{"link"}. A character vector of colours or the name of an
+levels, a single-hue purple palette for absolute uncertainty (\code{"sd"},
+\code{"interval_width"}), a single-hue green palette for the coefficient of
+variation (\code{"cv"}), which is relative to the mean, a blue-to-red palette
+centred at 0.5 for exceedance probabilities, and a palette centred at
+zero for signed effects such as \code{"spatial"} and \code{"link"}. A character vector of colours or the name of an
 HCL palette accepted by \code{\link[grDevices:hcl.colors]{grDevices::hcl.colors()}} can be supplied. Prefix
 a named palette with \code{"-"} to reverse it, for example \code{"-Viridis"}.}
 
@@ -116,6 +117,10 @@ the same scale as the locations (\code{"mean"}, \code{"median"}, \code{"min"} or
 
 Outlines of the \code{boundaries} supplied to \code{\link[=predict.RiskMap]{predict.RiskMap()}} are drawn
 automatically on location-level maps.
+
+The legend sits just above the map. Maps of grid cells or areas have a
+margin of 1\% around their outlines, and maps of points the usual margin
+of 5\%, so that no point is cut.
 
 A figure has one north arrow, at its top right. With both scales, the
 scale bar is drawn once, on the locations, and with several maps it is
