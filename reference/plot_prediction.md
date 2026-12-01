@@ -155,10 +155,6 @@ Outlines of the `boundaries` supplied to
 [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md)
 are drawn automatically on location-level maps.
 
-The legend sits just above the map. Maps of grid cells or areas have a
-margin of 1% around their outlines, and maps of points the usual margin
-of 5%, so that no point is cut.
-
 ## Examples
 
 ``` r
