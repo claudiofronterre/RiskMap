@@ -156,12 +156,16 @@ test_that("map defaults depend on what the map shows", {
   expect_identical(prediction_plot_role("response", "cv"), "relative")
   expect_false(identical(prediction_role_palette("relative"),
                          prediction_role_palette("uncertainty")))
-  top_colour <- function(scale) grDevices::col2rgb(scale$palette(1))
-  expect_equal(top_colour(cv_scale),
-               grDevices::col2rgb(utils::tail(prediction_role_palette("relative"), 1L)),
-               tolerance = 2)
-  # Points keep a margin, so that those at the edge are not cut.
-  expect_true(plot(prediction)$coordinates$expand)
+  # The darkest colour of the CV map is that of its palette, within one unit
+  # of interpolation, and far from that of the absolute uncertainty.
+  distance <- function(colour, palette) {
+    max(abs(grDevices::col2rgb(colour) -
+              grDevices::col2rgb(utils::tail(palette, 1L))))
+  }
+  expect_lte(distance(cv_scale$palette(1), prediction_role_palette("relative")), 1)
+  expect_gt(distance(cv_scale$palette(1), prediction_role_palette("uncertainty")), 20)
+  # Points keep the usual margin, so that those at the edge are not cut.
+  expect_null(plot(prediction)$scales$get_scales("x"))
 })
 
 test_that("the two sides of the signed palette differ in red-green colour blindness", {
@@ -330,9 +334,13 @@ test_that("grid maps draw clipped cells and accept extra sf layers", {
   expect_true(all(st_geometry_type(cells) %in%
                     c("POLYGON", "MULTIPOLYGON")))
 
-  # Cells end at their outline, and the legend sits at the bottom of its
-  # row, just above the map.
-  expect_false(map$coordinates$expand)
+  # Cells have a margin of 1%, which a later sf layer keeps, without a
+  # message, and the legend sits at the bottom of its row, just above the map.
+  expect_message(map + geom_sf(data = points, inherit.aes = FALSE), NA)
+  for (axis in c("x", "y")) {
+    expect_equal(with_points$scales$get_scales(axis)$expand,
+                 expansion(mult = 0.01))
+  }
   expect_identical(map$theme$legend.justification, c(0.5, 0))
 
   relabelled <- map + labs(fill = "Prevalence in children")

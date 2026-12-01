@@ -114,9 +114,9 @@ the same scale as the locations (\code{"mean"}, \code{"median"}, \code{"min"} or
 Outlines of the \code{boundaries} supplied to \code{\link[=predict.RiskMap]{predict.RiskMap()}} are drawn
 automatically on location-level maps.
 
-The legend sits just above the map. Maps of grid cells or areas end at
-their outlines, while maps of points keep a margin so that no point is
-cut. \code{+ coord_sf(expand = TRUE)} restores the margin.
+The legend sits just above the map. Maps of grid cells or areas have a
+margin of 1\% around their outlines, and maps of points the usual margin
+of 5\%, so that no point is cut.
 }
 \examples{
 data(italy_sim)
