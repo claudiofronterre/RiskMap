@@ -216,7 +216,25 @@ covariate. Population was said to be in thousands, but it is about one
 hundredth of the density in people per square kilometre, as people per
 WorldPop cell of 3 arc-seconds. The script `data-raw/tz_covariates.R` records
 the change.
-- `?liberia` spells river blindness correctly.
+- `liberia` has a column `coast_km`, the distance in kilometres from each
+village to the nearest line of the Natural Earth 1:10 million coastline, which
+is in the public domain. It is computed in longitude and latitude with sf and
+s2, against the whole coastline, because cropping the coastline to Liberia
+changes some distances by up to 6 km where the nearest sea is across a border.
+The script `data-raw/liberia.R` records the computation, and also drops the
+attributes `spec` and `problems` that readr had left on the data. The other
+columns are unchanged. The MBG book uses the column in the Liberia models of
+Chapters 3 and 4.
+- `?liberia` is titled "River blindness in Liberia", and describes `ntest` and
+`npos` as the numbers of people examined for nodules and of those with
+palpable nodules, from the REMO surveys, where it said they were reported
+cases of onchocerciasis.
+- `?anopheles` says that the counts are the numbers of each species identified
+among the mosquitoes collected at 116 places where *An. gambiae* was found
+(so `An.gambiae` is never 0), from a database compiled from published and
+unpublished studies (Tene Fossog et al. 2015), and that the data do not record
+how the mosquitoes were collected or with what effort. It said only that they
+were counts.
 
 ## Coordinate reference systems
 
