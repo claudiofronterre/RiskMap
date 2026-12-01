@@ -85,11 +85,12 @@ plot(x, ...)
 
   Colour palette. `NULL` selects a default that depends on what the map
   shows: a calm-to-alarm sequential palette for predicted levels, a
-  single-hue palette for uncertainty (`"sd"`, `"cv"`,
-  `"interval_width"`), a blue-to-red palette centred at 0.5 for
-  exceedance probabilities, and a palette centred at zero for signed
-  effects such as `"spatial"` and `"link"`. A character vector of
-  colours or the name of an HCL palette accepted by
+  single-hue purple palette for absolute uncertainty (`"sd"`,
+  `"interval_width"`), a single-hue green palette for the coefficient of
+  variation (`"cv"`), which is relative to the mean, a blue-to-red
+  palette centred at 0.5 for exceedance probabilities, and a palette
+  centred at zero for signed effects such as `"spatial"` and `"link"`. A
+  character vector of colours or the name of an HCL palette accepted by
   [`grDevices::hcl.colors()`](https://rdrr.io/r/grDevices/palettes.html)
   can be supplied. Prefix a named palette with `"-"` to reverse it, for
   example `"-Viridis"`.
@@ -153,6 +154,10 @@ the locations (`"mean"`, `"median"`, `"min"` or `"max"`).
 Outlines of the `boundaries` supplied to
 [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md)
 are drawn automatically on location-level maps.
+
+The legend sits just above the map. Maps of grid cells or areas have a
+margin of 1% around their outlines, and maps of points the usual margin
+of 5%, so that no point is cut.
 
 ## Examples
 

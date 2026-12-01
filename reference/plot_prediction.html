@@ -121,10 +121,11 @@ each, arranged like several summaries.</p></dd>
 <dt id="arg-palette">palette<a class="anchor" aria-label="anchor" href="#arg-palette"></a></dt>
 <dd><p>Colour palette. <code>NULL</code> selects a default that depends on
 what the map shows: a calm-to-alarm sequential palette for predicted
-levels, a single-hue palette for uncertainty (<code>"sd"</code>, <code>"cv"</code>,
-<code>"interval_width"</code>), a blue-to-red palette centred at 0.5 for exceedance
-probabilities, and a palette centred at zero for signed effects such as
-<code>"spatial"</code> and <code>"link"</code>. A character vector of colours or the name of an
+levels, a single-hue purple palette for absolute uncertainty (<code>"sd"</code>,
+<code>"interval_width"</code>), a single-hue green palette for the coefficient of
+variation (<code>"cv"</code>), which is relative to the mean, a blue-to-red palette
+centred at 0.5 for exceedance probabilities, and a palette centred at
+zero for signed effects such as <code>"spatial"</code> and <code>"link"</code>. A character vector of colours or the name of an
 HCL palette accepted by <code><a href="https://rdrr.io/r/grDevices/palettes.html" class="external-link">grDevices::hcl.colors()</a></code> can be supplied. Prefix
 a named palette with <code>"-"</code> to reverse it, for example <code>"-Viridis"</code>.</p></dd>
 
@@ -181,6 +182,9 @@ the same scale as the locations (<code>"mean"</code>, <code>"median"</code>, <co
 <code>"max"</code>).</p>
 <p>Outlines of the <code>boundaries</code> supplied to <code><a href="predict.RiskMap.html">predict.RiskMap()</a></code> are drawn
 automatically on location-level maps.</p>
+<p>The legend sits just above the map. Maps of grid cells or areas have a
+margin of 1% around their outlines, and maps of points the usual margin
+of 5%, so that no point is cut.</p>
     </div>
 
     <div class="section level2">
