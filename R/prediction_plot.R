@@ -46,12 +46,16 @@
 ##' @param breaks Optional increasing numeric vector of class boundaries. When
 ##'   supplied, values are shown in classes, for example programme thresholds
 ##'   such as `c(0, 0.05, 0.1, 0.2, 1)`.
-##' @param north_arrow Logical. Add a north arrow, which needs the
-##'   ggspatial package. Defaults to `FALSE`.
-##' @param scale_bar Logical. Add a scale bar, which needs the ggspatial
-##'   package. Defaults to `FALSE`.
-##' @param axes Logical. Label the axes with longitude and latitude. Defaults
-##'   to `FALSE`.
+##' @param north_arrow `TRUE` to add a north arrow, which needs the ggspatial
+##'   package, or the corner of the map to put it in, `"tr"`, `"tl"`, `"br"`
+##'   or `"bl"`. With `TRUE` it goes in the top-right corner, unless the map
+##'   covers more of that corner than of another. Defaults to `FALSE`.
+##' @param scale_bar `TRUE` to add a scale bar, which needs the ggspatial
+##'   package, or the corner of the map to put it in, as for `north_arrow`.
+##'   With `TRUE` it goes in the bottom-left corner, unless the map covers
+##'   more of that corner than of another. Defaults to `FALSE`.
+##' @param axes Logical. Label the axes with longitude and latitude, with
+##'   ticks and axis lines. Defaults to `FALSE`.
 ##' @param ... For `plot()`, the arguments of `plot_prediction()`. For
 ##'   `plot_prediction()`, arguments passed to the ggplot2 fill scale, for
 ##'   example `transform = "sqrt"` for skewed values.
@@ -80,9 +84,15 @@
 ##' margin of 1% around their outlines, and maps of points the usual margin
 ##' of 5%, so that no point is cut.
 ##'
-##' A figure has one north arrow, at its top right. With both scales, the
-##' scale bar is drawn once, on the locations, and with several maps it is
-##' drawn on each of them.
+##' A figure has one north arrow and one scale bar. With several maps, the
+##' arrow is on the map at the top right of the figure and the scale bar on
+##' the map at its bottom left, and with both scales the arrow is on the areas
+##' and the scale bar on the locations. Their size is a fraction of the
+##' shorter side of the map, so that they keep their proportions whatever its
+##' shape and size. With `axes = TRUE`, three or four longitudes and
+##' latitudes are labelled where the range of the map allows, and with several
+##' maps only on the outer ones, the latitudes on the left and the longitudes
+##' at the bottom.
 ##'
 ##' @return A `ggplot` object. When several quantities, summaries or
 ##'   thresholds are requested, a `patchwork` object combining one `ggplot`
@@ -123,10 +133,10 @@ plot_prediction <- function(
   }
   spatial_scale <- match_choice(spatial_scale)
   spatial_scale_given <- !identical(spatial_scale, "auto")
-  check_plot_flag(north_arrow, "north_arrow")
-  check_plot_flag(scale_bar, "scale_bar")
+  north_arrow <- check_map_corner(north_arrow, "north_arrow")
+  scale_bar <- check_map_corner(scale_bar, "scale_bar")
   check_plot_flag(axes, "axes")
-  if (north_arrow || scale_bar) {
+  if (!isFALSE(north_arrow) || !isFALSE(scale_bar)) {
     rlang::check_installed("ggspatial",
                            reason = "to draw a north arrow or a scale bar.")
   }
@@ -184,16 +194,35 @@ plot_prediction <- function(
     # Maps carry their legend on top, so two columns keep them readable.
     layout_columns <- if (spatial_scale == "both") 1L else
       min(2L, length(maps))
-    # The north arrow goes on the map at the top right of the figure.
-    maps <- lapply(seq_along(maps), function(index) {
+    n_maps <- length(maps)
+    # One arrow and one scale bar serve the figure, the arrow on the map at
+    # its top right and the scale bar on the map at its bottom left.
+    arrow_map <- layout_columns
+    scale_map <- (ceiling(n_maps / layout_columns) - 1L) * layout_columns + 1L
+    maps <- lapply(seq_len(n_maps), function(index) {
       map <- maps[[index]]
-      plot_prediction(
+      one <- plot_prediction(
         x, quantity = map$quantity, summaries = map$summaries,
         spatial_scale = spatial_scale, aggregate = aggregate,
         thresholds = map$thresholds, palette = palette, limits = limits,
-        breaks = breaks, north_arrow = north_arrow && index == layout_columns,
-        scale_bar = scale_bar, axes = axes, ...
+        breaks = breaks,
+        north_arrow = if (index == arrow_map) north_arrow else FALSE,
+        scale_bar = if (index == scale_map) scale_bar else FALSE,
+        axes = axes, ...
       )
+      # Axes only at the outer edges of the figure, latitudes on the maps of
+      # the first column and longitudes on those with no map below them.
+      if (axes && (index - 1L) %% layout_columns != 0L) {
+        one <- one + theme(axis.text.y = element_blank(),
+                           axis.ticks.y = element_blank(),
+                           axis.line.y = element_blank())
+      }
+      if (axes && index + layout_columns <= n_maps) {
+        one <- one + theme(axis.text.x = element_blank(),
+                           axis.ticks.x = element_blank(),
+                           axis.line.x = element_blank())
+      }
+      one
     })
     # Side margins keep neighbouring legends apart at book and report widths.
     return(patchwork::wrap_plots(maps, ncol = layout_columns) &
@@ -304,17 +333,29 @@ plot_prediction <- function(
     !isTRUE(panel$polygon) &&
       !(!is.null(metadata) && identical(metadata$cell_shape, "square"))
   }, logical(1))
-  if (!any(drawn_as_points)) {
-    map <- map + scale_x_continuous(expand = expansion(mult = 0.01)) +
-      scale_y_continuous(expand = expansion(mult = 0.01))
+  if (axes || !any(drawn_as_points)) {
+    expand <- expansion(mult = if (any(drawn_as_points)) 0.05 else 0.01)
+    # coord_sf() reads the breaks of the position scales as longitudes and
+    # latitudes.
+    graticule <- if (axes) prediction_graticule_breaks(panels) else
+      list(x = waiver(), y = waiver())
+    map <- map + scale_x_continuous(breaks = graticule$x, expand = expand) +
+      scale_y_continuous(breaks = graticule$y, expand = expand)
   }
   if (axes) {
+    axis_colour <- "grey30"
     map <- map + theme(
-      axis.text = element_text(size = rel(0.8), colour = "grey30"),
-      axis.ticks = element_line(colour = "grey30"),
+      axis.text = element_text(size = 7.5, colour = axis_colour),
+      axis.text.x = element_text(margin = margin(t = 2)),
+      axis.text.y = element_text(hjust = 1, margin = margin(r = 2)),
+      axis.ticks = element_line(colour = axis_colour, linewidth = 0.3),
       axis.ticks.length = unit(2, "pt"),
-      # Keeps the longitudes of neighbouring panels apart.
-      panel.spacing = unit(1, "lines")
+      axis.line.x = element_line(colour = axis_colour, linewidth = 0.3),
+      axis.line.y = element_line(colour = axis_colour, linewidth = 0.3),
+      # Keeps the longitudes of neighbouring panels apart, and the labels at
+      # the edges of the figure whole.
+      panel.spacing = unit(1, "lines"),
+      plot.margin = margin(4, 8, 4, 8)
     )
   }
   # With both scales, one arrow and one scale bar serve the two panels, at the
@@ -325,15 +366,155 @@ plot_prediction <- function(
                                          levels = facet_levels))
     }
   }
-  if (north_arrow) {
+  corners <- prediction_map_corners(map, north_arrow, scale_bar,
+                                     same_panel = length(panels) == 1L)
+  # Sizes are fractions of the shorter side of the panel ("snpc"), so that
+  # the arrow and the bar keep their proportions on any map.
+  pad <- unit(0.025, "snpc")
+  if (!isFALSE(north_arrow)) {
     map <- map + ggspatial::annotation_north_arrow(
-      data = facet(length(facet_levels)), location = "tr"
+      data = facet(length(facet_levels)), location = corners$north_arrow,
+      which_north = "true", height = unit(0.1, "snpc"),
+      width = unit(0.065, "snpc"), pad_x = pad, pad_y = pad,
+      style = ggspatial::north_arrow_orienteering(line_width = 0.6,
+                                                  text_size = 7)
     )
   }
-  if (scale_bar) {
-    map <- map + ggspatial::annotation_scale(data = facet(1L), location = "bl")
+  if (!isFALSE(scale_bar)) {
+    map <- map + ggspatial::annotation_scale(
+      data = facet(1L), location = corners$scale_bar, width_hint = 0.22,
+      height = unit(0.018, "snpc"), pad_x = pad, pad_y = pad,
+      text_cex = 0.6, line_width = 0.5
+    )
   }
   map
+}
+
+#' Longitudes and latitudes labelled on the axes of a map, two to four of
+#' each where the range allows, within the range of the predictions
+#'
+#' Longitudes of a map that crosses the antimeridian are found from 0 to 360
+#' degrees and given back from -180 to 180.
+#' @noRd
+prediction_graticule_breaks <- function(panels) {
+  geometry <- do.call(c, lapply(panels, function(panel) {
+    sf::st_transform(sf::st_geometry(panel$data), 4326)
+  }))
+  box <- sf::st_bbox(geometry)
+  longitudes <- c(box[["xmin"]], box[["xmax"]])
+  if (diff(longitudes) > 180) {
+    shifted <- sf::st_bbox(sf::st_shift_longitude(geometry))
+    if (shifted[["xmax"]] - shifted[["xmin"]] < diff(longitudes)) {
+      longitudes <- c(shifted[["xmin"]], shifted[["xmax"]])
+    }
+  }
+  x <- graticule_axis_breaks(longitudes[[1L]], longitudes[[2L]])
+  list(x = (x + 180) %% 360 - 180 + 360 * (x == 180),
+       y = graticule_axis_breaks(box[["ymin"]], box[["ymax"]]))
+}
+
+#' Round values within a range, three or four where `pretty()` finds them,
+#' otherwise every second or third of a longer sequence, otherwise two,
+#' otherwise those there are
+#' @noRd
+graticule_axis_breaks <- function(from, to) {
+  options <- lapply(2:8, function(n) {
+    candidates <- pretty(c(from, to), n = n)
+    candidates[candidates >= from & candidates <= to]
+  })
+  counts <- lengths(options)
+  found <- which(counts %in% 3:4)
+  if (length(found)) return(options[[found[[1L]]]])
+  # pretty() can jump from one value in the range to five or more.
+  longer <- which(counts > 4L)
+  if (length(longer)) {
+    values <- options[[longer[[1L]]]]
+    return(values[seq(1L, length(values), by = ceiling(length(values) / 4))])
+  }
+  found <- which(counts == 2L)
+  if (length(found)) return(options[[found[[1L]]]])
+  options[[which.max(counts)]]
+}
+
+#' The corners of a map for its north arrow and scale bar
+#'
+#' A corner given by the user is kept. Otherwise the arrow goes in the top
+#' right and the scale bar in the bottom left, unless the map covers more of
+#' that corner than of another, measured on a box the size of the arrow or of
+#' the bar and its label. On one panel the bar avoids the arrow's corner.
+#' @noRd
+prediction_map_corners <- function(map, north_arrow, scale_bar, same_panel) {
+  corners <- list(north_arrow = north_arrow, scale_bar = scale_bar)
+  if (!isTRUE(north_arrow) && !isTRUE(scale_bar)) return(corners)
+  footprint <- prediction_map_footprint(map)
+  box <- sf::st_bbox(footprint)
+  width <- box[["xmax"]] - box[["xmin"]]
+  height <- box[["ymax"]] - box[["ymin"]]
+  side <- map_shorter_side(box)
+  if (isTRUE(north_arrow)) {
+    taken <- if (same_panel && is.character(scale_bar)) scale_bar
+    corners$north_arrow <- emptiest_map_corner(footprint, 0.115 * side,
+                                               0.15 * side, "tr", taken)
+  }
+  if (isTRUE(scale_bar)) {
+    taken <- if (same_panel && !isFALSE(north_arrow)) corners$north_arrow
+    corners$scale_bar <- emptiest_map_corner(footprint,
+                                             0.35 * max(width, side),
+                                             0.09 * side, "bl", taken)
+  }
+  corners
+}
+
+#' The area a map draws, as one geometry in the coordinates of its first
+#' layer, which are those of the panel, with points given a small area
+#'
+#' The coordinate reference system is dropped, so that areas and
+#' intersections are planar in the coordinates the panel shows, also in
+#' longitude and latitude, without s2 or lwgeom.
+#' @noRd
+prediction_map_footprint <- function(map) {
+  layers <- Filter(function(layer) inherits(layer$data, "sf"), map$layers)
+  crs <- sf::st_crs(layers[[1L]]$data)
+  geometry <- do.call(c, lapply(layers, function(layer) {
+    sf::st_transform(sf::st_geometry(layer$data), crs)
+  }))
+  geometry <- sf::st_set_crs(geometry, NA)
+  is_point <- sf::st_geometry_type(geometry) %in% c("POINT", "MULTIPOINT")
+  if (any(is_point)) {
+    radius <- 0.01 * map_shorter_side(sf::st_bbox(geometry))
+    geometry[is_point] <- sf::st_buffer(geometry[is_point], radius)
+  }
+  sf::st_union(sf::st_make_valid(geometry))
+}
+
+#' The shorter side of a map's box, or its longer side when the map is a
+#' line, as for points in a row, or 1 for a single point
+#' @noRd
+map_shorter_side <- function(box) {
+  sides <- c(box[["xmax"]] - box[["xmin"]], box[["ymax"]] - box[["ymin"]])
+  if (min(sides) > 0) return(min(sides))
+  if (max(sides) > 0) max(sides) else 1
+}
+
+#' The corner of a map whose box of the given size it covers least, the
+#' preferred corner on ties
+#' @noRd
+emptiest_map_corner <- function(footprint, width, height, preferred,
+                                taken = NULL) {
+  box <- sf::st_bbox(footprint)
+  candidates <- setdiff(unique(c(preferred, "tr", "tl", "br", "bl")), taken)
+  covered <- vapply(candidates, function(corner) {
+    x <- if (endsWith(corner, "r")) box[["xmax"]] - c(width, 0) else
+      box[["xmin"]] + c(0, width)
+    y <- if (startsWith(corner, "t")) box[["ymax"]] - c(height, 0) else
+      box[["ymin"]] + c(0, height)
+    area <- sf::st_as_sfc(sf::st_bbox(c(xmin = x[[1L]], ymin = y[[1L]],
+                                        xmax = x[[2L]], ymax = y[[2L]]),
+                                      crs = sf::st_crs(footprint)))
+    inside <- sf::st_intersection(area, footprint)
+    sum(as.numeric(sf::st_area(inside))) / as.numeric(sf::st_area(area))
+  }, numeric(1))
+  candidates[[which.min(round(covered, 2))]]
 }
 
 ##' @rdname plot_prediction
@@ -764,6 +945,17 @@ prediction_legend_title <- function(x, quantity, summary, threshold,
 #' @noRd
 check_plot_flag <- function(value, argument) {
   check_logical(value, arg = argument)
+}
+
+#' Validate a north arrow or scale bar, `FALSE`, `TRUE` or a corner
+#' @noRd
+check_map_corner <- function(value, argument) {
+  corners <- c("tr", "tl", "br", "bl")
+  if (isTRUE(value) || isFALSE(value)) return(value)
+  if (is.character(value) && length(value) == 1L && value %in% corners) {
+    return(value)
+  }
+  abort_input("{.arg {argument}} must be {.code TRUE}, {.code FALSE} or a corner, {.or {.val {corners}}}.", arg = argument)
 }
 
 #' Validate colour limits
