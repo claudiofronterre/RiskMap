@@ -417,7 +417,7 @@ Data used in the examples and in the book.
   : Simulated dataset on the Italian peninsula
 
 - [`liberia`](https://claudiofronterre.github.io/RiskMap/reference/liberia.md)
-  : River-blindness in Liberia
+  : River blindness in Liberia
 
 - [`loaloa`](https://claudiofronterre.github.io/RiskMap/reference/loaloa.md)
   : Loa loa prevalence data from 197 village surveys

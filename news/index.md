@@ -137,13 +137,6 @@ in the source repository.
 - Rows of `newdata` with a missing covariate, or with one that gives the
   model a term that isn’t finite, such as `log(0)`, get `NA` predictions
   with a warning.
-- The covariates of the prediction grid `tz_covariates` now match those
-  of `tz_malaria`. EVI, temperature, night-time light and precipitation
-  come from the same rasters, so temperature is missing at 2 points and
-  precipitation at 1, and ITN is a percentage with `NA` for missing
-  values, where it was a proportion with -9999. The help pages give the
-  source and units of each covariate, and population density is not in
-  thousands, as they said.
 
 #### Assessment and simulation
 
@@ -215,3 +208,25 @@ in the source repository.
   [`assess_extrapolation()`](https://claudiofronterre.github.io/RiskMap/reference/assess_extrapolation.md)
   are experimental and may change in a minor release, as their help
   pages say.
+
+#### Datasets
+
+- `anopheles` is in WGS 84 / UTM zone 32N (EPSG:32632), where it was in
+  Pseudo-Mercator, and `italy_sim` in UTM zone 33N, where it was in zone
+  34N. These distort distances less over the data, so fits, variograms
+  and grids made from these datasets change slightly.
+- The covariates of the prediction grid `tz_covariates` now match those
+  of `tz_malaria`. EVI, temperature, night-time light and precipitation
+  come from the same rasters, so temperature is missing at 2 points and
+  precipitation at 1, and ITN is a percentage with `NA` for missing
+  values, where it was a proportion with -9999. The help pages give the
+  source and units of each covariate, and population density is not in
+  thousands, as they said.
+- `liberia` has a column `coast_km`, the distance in kilometres from
+  each village to the coast, and its help page now says that the counts
+  are of people examined for nodules and of those with nodules, not of
+  reported cases.
+- The help page of `anopheles` says that the counts are the numbers of
+  each species identified at places where *An. gambiae* was found, from
+  a database compiled from published and unpublished studies that does
+  not record how the mosquitoes were collected or with what effort.

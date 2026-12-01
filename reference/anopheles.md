@@ -1,7 +1,10 @@
 # *Anopheles* mosquitoes in Southern Cameroon
 
-Counts of *Anopheles gambiae* and *Anopheles coluzzii* in Southern
-Cameroon.
+Numbers of *Anopheles gambiae* and *Anopheles coluzzii* identified among
+the mosquitoes collected at 116 locations in Southern Cameroon where
+*An. gambiae* was found. The data are a subset of a database compiled
+from published and unpublished studies, and do not record how the
+mosquitoes were collected or with what effort.
 
 ## Usage
 
@@ -19,15 +22,15 @@ An sf object with 116 rows and 6 variables:
 
 - An.coluzzii:
 
-  Counts of *Anopheles coluzzii*.
+  number of *Anopheles coluzzii* identified at the location.
 
 - An.gambiae:
 
-  Counts of *Anopheles gambiae*.
+  number of *Anopheles gambiae* identified at the location, never zero.
 
 - Total:
 
-  Total counts of *Anopheles coluzzii* and *Anopheles gambiae*.
+  sum of `An.coluzzii` and `An.gambiae`.
 
 - elevation:
 

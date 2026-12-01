@@ -157,7 +157,6 @@
 <ul><li>A single <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> method predicts at new locations or over the areas given in <code>boundaries</code>, with exceedance probabilities, population weights, standardisation and, if asked, the uncertainty of the estimated parameters. <code><a href="../reference/plot_prediction.html">plot_prediction()</a></code> maps the predictions, <code><a href="../reference/to_table.html">to_table()</a></code> tabulates them, and <code><a href="../reference/assess_extrapolation.html">assess_extrapolation()</a></code> shows where they go beyond the data.</li>
 <li>Predictions of Gaussian models with <code><a href="../reference/re.html">re()</a></code> terms no longer depend on the labels of the groups, and joint predictions that include the random effects have the right covariance between them and the spatial process.</li>
 <li>Rows of <code>newdata</code> with a missing covariate, or with one that gives the model a term that isn’t finite, such as <code>log(0)</code>, get <code>NA</code> predictions with a warning.</li>
-<li>The covariates of the prediction grid <code>tz_covariates</code> now match those of <code>tz_malaria</code>. EVI, temperature, night-time light and precipitation come from the same rasters, so temperature is missing at 2 points and precipitation at 1, and ITN is a percentage with <code>NA</code> for missing values, where it was a proportion with -9999. The help pages give the source and units of each covariate, and population density is not in thousands, as they said.</li>
 </ul></div>
 <div class="section level4">
 <h4 id="assessment-and-simulation-2-0-0">Assessment and simulation<a class="anchor" aria-label="anchor" href="#assessment-and-simulation-2-0-0"></a></h4>
@@ -176,6 +175,15 @@
 <li>Packages that only some functions need, such as ggspatial for north arrows and scale bars, and jsonlite for <code><a href="../reference/get_worldpop.html">get_worldpop()</a></code>, are suggested rather than imported, and those functions ask for them.</li>
 <li>RiskMap needs R 4.5.0 or later.</li>
 <li>Custom links, the negative binomial family, the penalised complexity priors of <code><a href="../reference/set_control_mcml.html">set_control_mcml()</a></code>, <code><a href="../reference/crs_distortion.html">crs_distortion()</a></code> and the spatial indicator of <code><a href="../reference/assess_extrapolation.html">assess_extrapolation()</a></code> are experimental and may change in a minor release, as their help pages say.</li>
+</ul></div>
+<div class="section level4">
+<h4 id="datasets-2-0-0">Datasets<a class="anchor" aria-label="anchor" href="#datasets-2-0-0"></a></h4>
+<ul><li>
+<code>anopheles</code> is in WGS 84 / UTM zone 32N (EPSG:32632), where it was in Pseudo-Mercator, and <code>italy_sim</code> in UTM zone 33N, where it was in zone 34N. These distort distances less over the data, so fits, variograms and grids made from these datasets change slightly.</li>
+<li>The covariates of the prediction grid <code>tz_covariates</code> now match those of <code>tz_malaria</code>. EVI, temperature, night-time light and precipitation come from the same rasters, so temperature is missing at 2 points and precipitation at 1, and ITN is a percentage with <code>NA</code> for missing values, where it was a proportion with -9999. The help pages give the source and units of each covariate, and population density is not in thousands, as they said.</li>
+<li>
+<code>liberia</code> has a column <code>coast_km</code>, the distance in kilometres from each village to the coast, and its help page now says that the counts are of people examined for nodules and of those with nodules, not of reported cases.</li>
+<li>The help page of <code>anopheles</code> says that the counts are the numbers of each species identified at places where <em>An. gambiae</em> was found, from a database compiled from published and unpublished studies that does not record how the mosquitoes were collected or with what effort.</li>
 </ul></div>
 </div>
 </div>
