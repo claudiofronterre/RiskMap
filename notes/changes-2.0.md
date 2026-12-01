@@ -467,6 +467,14 @@ panels in up to three columns. Asking for no panel stops. One panel is
 `plot(x, parameters = "phi", pairs = character())`, since `pairs` defaults to
 every joint profile.
 
+- The axes of a joint profile span its 95% region, the estimate and the
+marginal profile intervals, to the next point of the grid on each side, and
+the marginal panels of the corner plot share them. They spanned the whole
+grid, which reaches the 99% region of the marginal profiles so that the 95%
+region is closed, and left a large empty area crossed only by the ridges,
+as for the scale and variance of Liberia's model in Chapter 3 of the MBG
+book. The grid and the regions are unchanged.
+
 - `profile()` and `plot_profile()` take a pair as two names, as in
 `list(c("sigma2", "phi"))`, or as one, as in `"sigma2:phi"`, the name of its
 joint profile. `profile()` took only the first and `plot_profile()` only the
