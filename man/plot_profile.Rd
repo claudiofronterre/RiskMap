@@ -57,11 +57,12 @@ at the 50\%, 80\% and 95\% levels of a chi-squared distribution on two
 degrees of freedom, the estimate, and the ridges of the two marginal
 profiles (the value of one parameter that maximises the likelihood for
 each value of the other). Its axes span the 95\% region, the estimate and
-the marginal profile intervals, to the next point of the grid on each
-side, so the parts of the grid and the ridges beyond are not shown. With
-one joint profile and both its marginal profiles, the panels are arranged
-as a corner plot, and the marginal panels share the axes of the joint
-profile. Variances and the scale are shown on a logarithmic axis.
+the profile and Wald intervals of the two parameters, to the next point of
+the grid on each side, so the parts of the grid and the ridges beyond are
+not shown. With one joint profile and both its marginal profiles, the
+panels are arranged as a corner plot, and the marginal panels share the
+axes of the joint profile. Variances and the scale are shown on a
+logarithmic axis.
 }
 \details{
 With \code{scale = "deviance"}, the panels show the profile deviance instead,

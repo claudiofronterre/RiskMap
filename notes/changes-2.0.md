@@ -468,7 +468,8 @@ panels in up to three columns. Asking for no panel stops. One panel is
 every joint profile.
 
 - The axes of a joint profile span its 95% region, the estimate and the
-marginal profile intervals, to the next point of the grid on each side, and
+profile and Wald intervals of its two parameters, to the next point of the
+grid on each side, and
 the marginal panels of the corner plot share them. They spanned the whole
 grid, which reaches the 99% region of the marginal profiles so that the 95%
 region is closed, and left a large empty area crossed only by the ridges,

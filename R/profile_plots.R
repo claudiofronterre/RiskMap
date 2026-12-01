@@ -14,11 +14,12 @@
 ##' degrees of freedom, the estimate, and the ridges of the two marginal
 ##' profiles (the value of one parameter that maximises the likelihood for
 ##' each value of the other). Its axes span the 95% region, the estimate and
-##' the marginal profile intervals, to the next point of the grid on each
-##' side, so the parts of the grid and the ridges beyond are not shown. With
-##' one joint profile and both its marginal profiles, the panels are arranged
-##' as a corner plot, and the marginal panels share the axes of the joint
-##' profile. Variances and the scale are shown on a logarithmic axis.
+##' the profile and Wald intervals of the two parameters, to the next point of
+##' the grid on each side, so the parts of the grid and the ridges beyond are
+##' not shown. With one joint profile and both its marginal profiles, the
+##' panels are arranged as a corner plot, and the marginal panels share the
+##' axes of the joint profile. Variances and the scale are shown on a
+##' logarithmic axis.
 ##'
 ##' With `scale = "deviance"`, the panels show the profile deviance instead,
 ##' twice the drop in the log-likelihood from its maximum, which is minus
@@ -299,8 +300,9 @@ plot_joint_profile <- function(x, pair_name, axis = profile_axis("loglik", x$lev
 ##' The grid of a joint profile reaches beyond its 95% region, the outermost
 ##' region drawn, so that the region is closed where the likelihood allows.
 ##' The axes span the grid points inside that region, the estimate and the
-##' marginal profile intervals, and one grid point beyond them on each side,
-##' within the grid. The ridges and the rest of the grid are clipped.
+##' profile and Wald intervals of the marginal panels, and one grid point
+##' beyond them on each side, within the grid. The ridges and the rest of the
+##' grid are clipped.
 ##' @noRd
 joint_profile_limits <- function(x, pair_name) {
   joint <- x$joint[[pair_name]]
@@ -313,7 +315,8 @@ joint_profile_limits <- function(x, pair_name) {
     interval <- x$intervals[x$intervals$parameter == pair[j], ]
     shown <- c(values[inside],
                profile_natural(pair[j], x$estimate[[pair[j]]]),
-               interval$profile_lower, interval$profile_upper)
+               interval$profile_lower, interval$profile_upper,
+               interval$wald_lower, interval$wald_upper)
     shown <- shown[is.finite(shown)]
     below <- grid[grid < min(shown)]
     above <- grid[grid > max(shown)]

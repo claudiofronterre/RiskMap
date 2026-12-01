@@ -257,8 +257,8 @@ test_that("the profile plot returns one object, draws nothing and has its panels
                                  1, 50)),
     pair = c("sigma2", "phi"))
   open <- narrow$intervals$parameter %in% c("sigma2", "phi")
-  narrow$intervals$profile_lower[open] <- NA
-  narrow$intervals$profile_upper[open] <- NA
+  narrow$intervals[open, c("profile_lower", "profile_upper",
+                           "wald_lower", "wald_upper")] <- NA
   limits <- function(name) exp(profiles$estimate[[name]] + c(-1, 1))
   joint_panel <- plot(narrow, parameters = character())
   expect_equal(joint_panel$coordinates$limits$x, limits("sigma2"))
@@ -266,11 +266,15 @@ test_that("the profile plot returns one object, draws nothing and has its panels
   corner <- plot(narrow)
   expect_equal(corner[[1]]$coordinates$limits$x, limits("sigma2"))
   expect_equal(corner[[4]]$coordinates$limits$x, limits("phi"))
-  # A marginal profile interval wider than the region widens the axis.
+  # A profile or Wald interval wider than the region widens the axis.
   narrow$intervals$profile_upper[narrow$intervals$parameter == "sigma2"] <-
     exp(profiles$estimate[["sigma2"]] + 1.2)
   expect_equal(plot(narrow, parameters = character())$coordinates$limits$x,
                exp(profiles$estimate[["sigma2"]] + c(-1, 1.5)))
+  narrow$intervals$wald_lower[narrow$intervals$parameter == "phi"] <-
+    exp(profiles$estimate[["phi"]] - 1.2)
+  expect_equal(plot(narrow, parameters = character())$coordinates$limits$y,
+               exp(profiles$estimate[["phi"]] + c(-1.5, 1)))
   # A region that reaches the edge of the grid keeps the whole grid.
   narrow$joint[[1]]$deviance <- 1
   expect_equal(plot(narrow, parameters = character())$coordinates$limits$y,
