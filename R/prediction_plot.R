@@ -32,10 +32,11 @@
 ##'   each, arranged like several summaries.
 ##' @param palette Colour palette. `NULL` selects a default that depends on
 ##'   what the map shows: a calm-to-alarm sequential palette for predicted
-##'   levels, a single-hue palette for uncertainty (`"sd"`, `"cv"`,
-##'   `"interval_width"`), a blue-to-red palette centred at 0.5 for exceedance
-##'   probabilities, and a palette centred at zero for signed effects such as
-##'   `"spatial"` and `"link"`. A character vector of colours or the name of an
+##'   levels, a single-hue purple palette for absolute uncertainty (`"sd"`,
+##'   `"interval_width"`), a single-hue green palette for the coefficient of
+##'   variation (`"cv"`), which is relative to the mean, a blue-to-red palette
+##'   centred at 0.5 for exceedance probabilities, and a palette centred at
+##'   zero for signed effects such as `"spatial"` and `"link"`. A character vector of colours or the name of an
 ##'   HCL palette accepted by [grDevices::hcl.colors()] can be supplied. Prefix
 ##'   a named palette with `"-"` to reverse it, for example `"-Viridis"`.
 ##' @param limits Optional two-element numeric vector fixing the colour limits.
@@ -72,6 +73,10 @@
 ##'
 ##' Outlines of the `boundaries` supplied to [predict.RiskMap()] are drawn
 ##' automatically on location-level maps.
+##'
+##' The legend sits just above the map. Maps of grid cells or areas end at
+##' their outlines, while maps of points keep a margin so that no point is
+##' cut. `+ coord_sf(expand = TRUE)` restores the margin.
 ##'
 ##' @return A `ggplot` object. When several quantities, summaries or
 ##'   thresholds are requested, a `patchwork` object combining one `ggplot`
@@ -273,9 +278,21 @@ plot_prediction <- function(
     theme_void() +
     theme(
       legend.position = "top",
-      legend.justification = "center",
+      # Centred across the map and at the bottom of its row, so that the
+      # space a map of fixed shape leaves goes above the legend, not between
+      # the legend and the map.
+      legend.justification = c(0.5, 0),
+      legend.box.spacing = unit(4, "pt"),
       strip.text = element_blank()
     )
+  # Cells and areas end at their outlines. Points keep the usual margin,
+  # so that those at the edge are not cut.
+  drawn_as_points <- vapply(panels, function(panel) {
+    metadata <- attr(panel$data, "grid_metadata", exact = TRUE)
+    !isTRUE(panel$polygon) &&
+      !(!is.null(metadata) && identical(metadata$cell_shape, "square"))
+  }, logical(1))
+  if (!any(drawn_as_points)) map <- map + coord_sf(expand = FALSE)
   if (north_arrow) {
     map <- map + ggspatial::annotation_north_arrow(location = "tr")
   }
@@ -590,7 +607,8 @@ select_prediction_threshold <- function(value, available) {
 #' @noRd
 prediction_plot_role <- function(quantity, summary) {
   if (identical(summary, "exceedance")) return("evidence")
-  if (summary %in% c("sd", "cv", "interval_width")) return("uncertainty")
+  if (identical(summary, "cv")) return("relative")
+  if (summary %in% c("sd", "interval_width")) return("uncertainty")
   if (quantity %in% c("spatial", "link", "nugget", "random_effects",
                       "fixed", "offset")) {
     return("signed")
@@ -609,6 +627,9 @@ prediction_role_palette <- function(role) {
       c("#2166AC", "#8FB3D6", neutral, "#DE9585", "#B2182B")
     )(256L),
     uncertainty = rev(grDevices::hcl.colors(256L, "Purples 3"))[24:256],
+    # The coefficient of variation is relative to the mean, and its own hue
+    # keeps it from being read as the absolute uncertainty beside it.
+    relative = rev(grDevices::hcl.colors(256L, "Greens 3"))[24:256],
     # Teal and orange stay apart in red-green colour blindness, with the same
     # lightness on both sides of zero.
     signed = grDevices::colorRampPalette(

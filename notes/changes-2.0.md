@@ -189,6 +189,17 @@ transparent.
 instead of teal to magenta. The two sides of zero were nearly the same colour in
 red-green colour blindness, and they now have the same lightness.
 
+- In `plot_prediction()`, the coefficient of variation has a single-hue green
+palette of its own. It shared the purple palette of the standard deviation and
+the width of the interval, which are absolute, so maps of the width and the CV
+side by side read as one quantity, as on Figure 4.3 of the MBG book, where
+near the coast the width is smallest and the CV largest.
+- The legend of a prediction map sits at the bottom of its row, 4 points above
+the map, and maps of grid cells or areas end at their outlines. The space that
+a map of fixed shape leaves in its cell went partly between the legend and the
+map, and ggplot2 added 5% of the map's extent around it. Maps of points keep
+that margin, so that points at the edge are not cut.
+
 ## Datasets
 - Apart from `liberia`, all datasets are now in an simple features (sf) format.
 - `anopheles` is now in WGS 84 / UTM zone 32N (EPSG:32632), where it was in

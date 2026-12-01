@@ -149,8 +149,19 @@ test_that("map defaults depend on what the map shows", {
   expect_identical(spatial_scale$get_labels()[[1L]], "\u22121")
   expect_identical(prediction_plot_role("response", "interval_width"),
                    "uncertainty")
+  expect_identical(prediction_plot_role("response", "sd"), "uncertainty")
   expect_false(identical(prediction_role_palette("level"),
                          prediction_role_palette("uncertainty")))
+  # The coefficient of variation, relative to the mean, has colours of its own.
+  expect_identical(prediction_plot_role("response", "cv"), "relative")
+  expect_false(identical(prediction_role_palette("relative"),
+                         prediction_role_palette("uncertainty")))
+  top_colour <- function(scale) grDevices::col2rgb(scale$palette(1))
+  expect_equal(top_colour(cv_scale),
+               grDevices::col2rgb(utils::tail(prediction_role_palette("relative"), 1L)),
+               tolerance = 2)
+  # Points keep a margin, so that those at the edge are not cut.
+  expect_true(plot(prediction)$coordinates$expand)
 })
 
 test_that("the two sides of the signed palette differ in red-green colour blindness", {
@@ -318,6 +329,11 @@ test_that("grid maps draw clipped cells and accept extra sf layers", {
                 point_box[["xmax"]] <= cell_box[["xmax"]])
   expect_true(all(st_geometry_type(cells) %in%
                     c("POLYGON", "MULTIPOLYGON")))
+
+  # Cells end at their outline, and the legend sits at the bottom of its
+  # row, just above the map.
+  expect_false(map$coordinates$expand)
+  expect_identical(map$theme$legend.justification, c(0.5, 0))
 
   relabelled <- map + labs(fill = "Prevalence in children")
   expect_identical(legend_title(relabelled), "Prevalence in children")
