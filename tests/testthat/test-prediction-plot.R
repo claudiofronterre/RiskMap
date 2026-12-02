@@ -164,8 +164,6 @@ test_that("map defaults depend on what the map shows", {
   }
   expect_lte(distance(cv_scale$palette(1), prediction_role_palette("relative")), 1)
   expect_gt(distance(cv_scale$palette(1), prediction_role_palette("uncertainty")), 20)
-  # Points keep the usual margin, so that those at the edge are not cut.
-  expect_null(plot(prediction)$scales$get_scales("x"))
 })
 
 test_that("the two sides of the signed palette differ in red-green colour blindness", {
@@ -333,15 +331,6 @@ test_that("grid maps draw clipped cells and accept extra sf layers", {
                 point_box[["xmax"]] <= cell_box[["xmax"]])
   expect_true(all(st_geometry_type(cells) %in%
                     c("POLYGON", "MULTIPOLYGON")))
-
-  # Cells have a margin of 1%, which a later sf layer keeps, without a
-  # message, and the legend sits at the bottom of its row, just above the map.
-  expect_message(map + geom_sf(data = points, inherit.aes = FALSE), NA)
-  for (axis in c("x", "y")) {
-    expect_equal(with_points$scales$get_scales(axis)$expand,
-                 expansion(mult = 0.01))
-  }
-  expect_identical(map$theme$legend.justification, c(0.5, 0))
 
   relabelled <- map + labs(fill = "Prevalence in children")
   expect_identical(legend_title(relabelled), "Prevalence in children")

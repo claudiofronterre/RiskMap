@@ -122,10 +122,6 @@ the same scale as the locations (\code{"mean"}, \code{"median"}, \code{"min"} or
 Outlines of the \code{boundaries} supplied to \code{\link[=predict.RiskMap]{predict.RiskMap()}} are drawn
 automatically on location-level maps.
 
-The legend sits just above the map. Maps of grid cells or areas have a
-margin of 1\% around their outlines, and maps of points the usual margin
-of 5\%, so that no point is cut.
-
 A figure has one north arrow and one scale bar. With several maps, the
 arrow is on the map at the top right of the figure and the scale bar on
 the map at its bottom left, and with both scales the arrow is on the areas

@@ -194,15 +194,6 @@ palette of its own. It shared the purple palette of the standard deviation and
 the width of the interval, which are absolute, so maps of the width and the CV
 side by side read as one quantity, as on Figure 4.3 of the MBG book, where
 near the coast the width is smallest and the CV largest.
-- The legend of a prediction map sits at the bottom of its row, 4 points above
-the map, and maps of grid cells or areas have a margin of 1% around their
-outlines. The space that a map of fixed shape leaves in its cell went partly
-between the legend and the map, and ggplot2 added 5% of the map's extent
-around it. Maps of points keep that margin, so that points at the edge are
-not cut. The margin is set on the position scales rather than through
-`coord_sf(expand = FALSE)`, which each later `geom_sf()` layer, such as
-survey locations, would replace with a message, and a margin of 1% rather
-than none keeps the outer outlines whole.
 
 - `plot_prediction()` draws one north arrow and one scale bar for a figure.
 With several maps the arrow is on the map at the top right and the bar on the

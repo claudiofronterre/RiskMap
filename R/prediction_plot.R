@@ -80,10 +80,6 @@
 ##' Outlines of the `boundaries` supplied to [predict.RiskMap()] are drawn
 ##' automatically on location-level maps.
 ##'
-##' The legend sits just above the map. Maps of grid cells or areas have a
-##' margin of 1% around their outlines, and maps of points the usual margin
-##' of 5%, so that no point is cut.
-##'
 ##' A figure has one north arrow and one scale bar. With several maps, the
 ##' arrow is on the map at the top right of the figure and the scale bar on
 ##' the map at its bottom left, and with both scales the arrow is on the areas
@@ -317,32 +313,15 @@ plot_prediction <- function(
     theme_void() +
     theme(
       legend.position = "top",
-      # Centred across the map and at the bottom of its row, so that the
-      # space a map of fixed shape leaves goes above the legend, not between
-      # the legend and the map.
-      legend.justification = c(0.5, 0),
-      legend.box.spacing = unit(4, "pt"),
+      legend.justification = "center",
       strip.text = element_blank()
     )
-  # Cells and areas get a margin of 1%, enough to keep their outer outlines
-  # whole. Points keep the usual 5%, so that those at the edge are not cut.
-  # The margin is set on the position scales, since a coord_sf() would be
-  # replaced, with a message, by the one that each later geom_sf() brings.
-  drawn_as_points <- vapply(panels, function(panel) {
-    metadata <- attr(panel$data, "grid_metadata", exact = TRUE)
-    !isTRUE(panel$polygon) &&
-      !(!is.null(metadata) && identical(metadata$cell_shape, "square"))
-  }, logical(1))
-  if (axes || !any(drawn_as_points)) {
-    expand <- expansion(mult = if (any(drawn_as_points)) 0.05 else 0.01)
+  if (axes) {
     # coord_sf() reads the breaks of the position scales as longitudes and
     # latitudes.
-    graticule <- if (axes) prediction_graticule_breaks(panels) else
-      list(x = waiver(), y = waiver())
-    map <- map + scale_x_continuous(breaks = graticule$x, expand = expand) +
-      scale_y_continuous(breaks = graticule$y, expand = expand)
-  }
-  if (axes) {
+    graticule <- prediction_graticule_breaks(panels)
+    map <- map + scale_x_continuous(breaks = graticule$x) +
+      scale_y_continuous(breaks = graticule$y)
     axis_colour <- "grey30"
     map <- map + theme(
       axis.text = element_text(size = 7.5, colour = axis_colour),
