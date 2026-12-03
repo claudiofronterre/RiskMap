@@ -133,6 +133,9 @@ in the source repository.
   (`?riskmap_conditions`), long computations show their progress
   (`?riskmap_progress`), and `options(RiskMap.messages = FALSE)` silences the
   messages.
+- `plot_prediction()` can add one north arrow and one scale bar to a figure,
+  sized to the map and placed in its emptiest corners or in a corner given, and
+  longitude and latitude axes on the outer maps with `axes = TRUE`.
 - Packages that only some functions need, such as ggspatial for north arrows and
   scale bars, and jsonlite for `get_worldpop()`, are suggested rather than
   imported, and those functions ask for them.

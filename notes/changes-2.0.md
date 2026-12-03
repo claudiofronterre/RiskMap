@@ -195,6 +195,24 @@ the width of the interval, which are absolute, so maps of the width and the CV
 side by side read as one quantity, as on Figure 4.3 of the MBG book, where
 near the coast the width is smallest and the CV largest.
 
+- `plot_prediction()` draws one north arrow and one scale bar for a figure.
+With several maps the arrow is on the map at the top right and the bar on the
+map at the bottom left, and with both scales the arrow is on the areas and the
+bar on the locations. Every map had its own arrow and bar, and with both scales
+every panel. Their size is a fraction of the shorter side of the panel (an
+arrow of 10%), so that they keep their proportions on any map. `north_arrow`
+and `scale_bar` take `TRUE` or a corner, `"tr"`, `"tl"`, `"br"` or `"bl"`. With
+`TRUE` the arrow goes in the top right and the bar in the bottom left, unless
+the map covers more of that corner than of another, measured on a box the size
+of the arrow or of the bar and its label, and on one panel the bar avoids the
+arrow's corner. A shape that fills its frame can still meet them, and a corner
+moves them. The corners are found in the coordinates the panel shows, also in
+longitude and latitude, without s2 or lwgeom, and an arrow placed automatically
+avoids a corner given to the bar. The arrow points to true north. `axes = TRUE`
+labels three or four longitudes and latitudes where the range allows, also
+across the antimeridian, with ticks and thin axis lines and no graticule, and with several maps only the outer ones, the latitudes on the
+first column and the longitudes on maps with none below them (#415).
+
 ## Datasets
 - Apart from `liberia`, all datasets are now in an simple features (sf) format.
 - `anopheles` is now in WGS 84 / UTM zone 32N (EPSG:32632), where it was in
@@ -2179,7 +2197,8 @@ and their `colour` argument changes it.
   for the linear predictor and the effects. A `"-"` before a palette's name
   reverses it, and `reverse_palette` is gone. The legend names the component,
   for example "Prevalence" with percentages, "Rate", "Mean" or "Spatial
-  effect", and the maps lose their axes, as prediction maps have none.
+  effect", and the maps lose their axes, which prediction maps draw only with
+  `axes = TRUE`.
   `simulated_surface()` keeps the family of the model as an attribute for the
   legend. The internal map helpers that only these methods used, with their
   unreachable north arrow and scale bar, are gone.
