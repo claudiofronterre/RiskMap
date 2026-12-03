@@ -348,13 +348,16 @@ plot_prediction <- function(
   corners <- prediction_map_corners(map, north_arrow, scale_bar,
                                      same_panel = length(panels) == 1L)
   # Sizes are fractions of the shorter side of the panel ("snpc"), so that
-  # the arrow and the bar keep their proportions on any map.
+  # the arrow and the bar keep their proportions on any map. The arrow has a
+  # least size, because its "N" has a fixed size and would cover the arrow on
+  # the small panels of a figure of several maps.
   pad <- unit(0.025, "snpc")
   if (!isFALSE(north_arrow)) {
     map <- map + ggspatial::annotation_north_arrow(
       data = facet(length(facet_levels)), location = corners$north_arrow,
-      which_north = "true", height = unit(0.1, "snpc"),
-      width = unit(0.065, "snpc"), pad_x = pad, pad_y = pad,
+      which_north = "true", height = max(unit(0.1, "snpc"), unit(0.8, "cm")),
+      width = max(unit(0.065, "snpc"), unit(0.52, "cm")),
+      pad_x = pad, pad_y = pad,
       style = ggspatial::north_arrow_orienteering(line_width = 0.6,
                                                   text_size = 7)
     )
