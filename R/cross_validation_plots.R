@@ -147,7 +147,11 @@ validation_map_theme <- function() {
 ##' still look calibrated. With `groups`, each group has a panel with the curve
 ##' or the histogram of its observations, and with its own area, limit and band.
 ##' The title gives the number of observations in brackets. Observations without
-##' a group are left out, and a group without test observations has no panel.
+##' a group are left out, and a group without test observations has no panel. With
+##' several models, a group that only some of them have scores for has an empty
+##' panel for the others. A group whose observations all have one trial is of
+##' binary outcomes, also when others have more, so it has no area, limit or
+##' band.
 ##'
 ##' Choose a few groups, before looking at their calibration, that matter for
 ##' how the predictions are used, such as regions or urban and rural areas. Don't
@@ -306,6 +310,7 @@ read_calibration_groups <- function(groups, x, models,
                  logical(1)))) {
     abort_input(c("{.arg x} doesn't have the simulated values that {.arg groups} needs, because an earlier version of RiskMap made it.", "i" = "Run {.fn assess_prediction} again."), arg = "x", call = call)
   }
+  groups[is.na(groups)] <- NA
   shown <- factor(groups[scored])
   if (!nlevels(shown)) {
     abort_input("{.arg groups} has no group for any of the observations with scores.", arg = "groups", call = call)

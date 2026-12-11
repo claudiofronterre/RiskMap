@@ -2160,8 +2160,9 @@ percentile.
 `plot_cross_validation()` draws the calibration of each model in each group, with
 the area, the limit and the band of its own observations. The result of
 `assess_prediction()` keeps the simulated PIT values of each observation for it, in
-`calibration$simulated_pit`, about 4 MB for each model of 1,000 counts and 8 MB for
-a Gaussian one. At most 20 groups are drawn, and observations without a group are
+`calibration$simulated_pit`, for each model of 1,000 observations about 8 MB for
+Gaussian responses, and from 4 MB for counts up to about 50 to 15 MB for counts in
+the thousands. At most 20 groups are drawn, and observations without a group are
 left out with a message (#430).
 - The areas and limits printed on the panels of `plot_cross_validation()` have
 three decimals, or as many as it takes, up to six, to tell each area from its

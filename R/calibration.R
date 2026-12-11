@@ -111,15 +111,18 @@ calibration_reference <- function(fit, test_sets, predictive, n_curves, seeds,
 
 ##' The PIT of the counts of simulated datasets, in a compact form
 ##'
-##' An observation has the same few counts in many of the simulated datasets, so
-##' the ends of the PIT are kept once for each of its counts. It takes about a
-##' quarter of the memory of the two matrices of ends.
+##' An observation often has the same few counts in many of the simulated
+##' datasets, so the ends of the PIT are kept once for each of its counts. It
+##' takes about a quarter of the memory of the two matrices of ends for counts up
+##' to about 50. For large counts, nearly all different, the matrices take less,
+##' and they are kept.
 ##' @param distributions The predictive distribution of each observation.
 ##' @param uniforms A matrix with an observation in each row and a simulated
 ##'   dataset in each column.
 ##' @return A list with the ends `lower` and `upper` of the PIT of the counts of
 ##'   every observation, one after the other, and `at`, a matrix like `uniforms`
-##'   with the position of each simulated count among them.
+##'   with the position of each simulated count among them. Without `at`, `lower`
+##'   and `upper` are the matrices of ends.
 ##' @noRd
 simulated_count_pit <- function(distributions, uniforms) {
   at <- matrix(0L, nrow(uniforms), ncol(uniforms))
@@ -133,22 +136,26 @@ simulated_count_pit <- function(distributions, uniforms) {
     at[j, ] <- n_kept + match(counts, distinct)
     n_kept <- n_kept + length(distinct)
   }
-  list(lower = unlist(lower), upper = unlist(upper), at = at)
+  pit <- list(lower = unlist(lower), upper = unlist(upper), at = at)
+  # Two numbers for each count kept and an integer for each simulated one,
+  # against two numbers for each simulated one.
+  if (n_kept > 0.75 * length(at)) simulated_pit_ends(pit) else pit
 }
 
 ##' The ends of the PIT of the observations of simulated datasets
 ##'
 ##' @param pit The `pit` of `calibration_reference()`, that of
-##'   `simulated_count_pit()` for counts, or a list with the matrix `lower` for
-##'   Gaussian models, whose PIT is a number.
+##'   `simulated_count_pit()` for counts, or a list with only the matrix `lower`
+##'   for Gaussian models, whose PIT is a number.
 ##' @param rows The observations wanted, all of them by default.
 ##' @return A list with the matrices `lower` and `upper`, with an observation in
 ##'   each row and a simulated dataset in each column.
 ##' @noRd
 simulated_pit_ends <- function(pit, rows = TRUE) {
   if (is.null(pit$at)) {
-    ends <- pit$lower[rows, , drop = FALSE]
-    return(list(lower = ends, upper = ends))
+    upper <- pit$upper %||% pit$lower
+    return(list(lower = pit$lower[rows, , drop = FALSE],
+                upper = upper[rows, , drop = FALSE]))
   }
   at <- pit$at[rows, , drop = FALSE]
   list(lower = matrix(pit$lower[at], nrow(at)),
@@ -562,16 +569,18 @@ group_calibration <- function(x, models, groups) {
   panels <- expand.grid(group = levels(groups), model = models,
                         stringsAsFactors = FALSE)
   panels$n <- 0L
-  panels$binary <- FALSE
+  binary <- binary_models(x)
+  panels$binary <- unname(binary[panels$model])
   families <- x$family
-  if (is.null(names(families))) names(families) <- x$calibration$area$model
+  if (is.null(names(families))) names(families) <- names(binary)
   calibrations <- vector("list", nrow(panels))
   for (name in models) {
     scores <- x$scores[x$scores$model == name & !is.na(x$scores$pit_lower), ]
     for (k in which(panels$model == name)) {
       rows <- which(groups[scores$row] == panels$group[k])
       panels$n[k] <- length(unique(scores$row[rows]))
-      panels$binary[k] <- binary_scored(scores[rows, ], families[[name]])
+      panels$binary[k] <- panels$binary[k] ||
+        binary_group(scores[rows, ], families[[name]])
       reference <- if (length(rows)) reference_curves(
         simulated_pit_ends(x$calibration$simulated_pit[[name]], rows)
       )
@@ -582,6 +591,19 @@ group_calibration <- function(x, models, groups) {
   }
   names(calibrations) <- as.character(seq_along(calibrations))
   c(combine_calibrations(calibrations), list(panels = panels))
+}
+
+##' Whether the observations of a group are all binary outcomes, in a model that
+##' has other counts
+##'
+##' Where the probability of zero is 1 but for rounding error in every
+##' observation, the scores of larger counts are those of binary outcomes
+##' (`binary_models()`), and the group is taken to be of counts, as its model is.
+##' @param scores,family As in `binary_scored()`.
+##' @noRd
+binary_group <- function(scores, family) {
+  at_zero <- ifelse(scores$pit_lower == 0, scores$pit_upper, scores$pit_lower)
+  any(at_zero < 1 - 1e-7) && binary_scored(scores, family)
 }
 
 ##' The heights of the histogram of the PIT, with the band of a correct model

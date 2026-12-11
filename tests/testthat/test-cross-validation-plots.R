@@ -292,6 +292,14 @@ test_that("the panels of groups follow the groups and the models", {
   expect_identical(grepl("Not a check", layer_data_of(p, "GeomText")$label),
                    c(TRUE, TRUE, FALSE, FALSE))
 
+  # A number that isn't one is no group either.
+  expect_message(
+    p <- plot_cross_validation(cross_validation, model = "model_a",
+                               groups = c(NaN, NA, rep(1:2, 9))),
+    "2 observations without a group"
+  )
+  expect_identical(group_titles(p), c("1 (4)", "2 (4)"))
+
   # Individuals can be one of the groups of a model of counts.
   counts <- binary$scores$model == "model_a" & binary$scores$row > 5
   binary$scores[counts, c("pit_lower", "pit_upper", "CRPS")] <-
@@ -301,6 +309,15 @@ test_that("the panels of groups follow the groups and the models", {
   expect_identical(grepl("Not a check", layer_data_of(p, "GeomText")$label),
                    c(TRUE, FALSE))
   expect_identical(unique(as.integer(layer_data_of(p, "GeomRibbon")$PANEL)), 2L)
+
+  # Counts of zero with probabilities near zero have the scores of individuals.
+  rare <- binary$scores$model == "model_a" & binary$scores$row <= 5
+  binary$scores[rare, c("pit_lower", "pit_upper", "CRPS")] <-
+    rep(c(0, 1 - 1e-10, 1e-20), each = 5)
+  binary$scores$CRPS[rare] <- (1 - binary$scores$pit_upper[rare])^2
+  expect_true(binary_scored(binary$scores[rare, ], "binomial"))
+  p <- plot_cross_validation(binary, model = "model_a", groups = halves)
+  expect_false(any(grepl("Not a check", layer_data_of(p, "GeomText")$label)))
 
   # A group that a model has no scores for has an empty panel, and one that no
   # model has scores for has none.

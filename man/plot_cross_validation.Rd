@@ -101,7 +101,11 @@ model can be too certain in one place and not certain enough in another, and
 still look calibrated. With \code{groups}, each group has a panel with the curve
 or the histogram of its observations, and with its own area, limit and band.
 The title gives the number of observations in brackets. Observations without
-a group are left out, and a group without test observations has no panel.
+a group are left out, and a group without test observations has no panel. With
+several models, a group that only some of them have scores for has an empty
+panel for the others. A group whose observations all have one trial is of
+binary outcomes, also when others have more, so it has no area, limit or
+band.
 
 Choose a few groups, before looking at their calibration, that matter for
 how the predictions are used, such as regions or urban and rural areas. Don't

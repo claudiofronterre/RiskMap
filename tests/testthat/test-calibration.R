@@ -391,6 +391,35 @@ test_that("counts have the PIT of counts from their predictive distributions", {
   }
 })
 
+test_that("the PIT of large simulated counts is kept as it is", {
+  traits <- family_traits("poisson")
+  set.seed(28)
+  uniforms <- matrix(runif(3 * 40), 3)
+  kept <- function(mean) {
+    distributions <- lapply(1:3, function(j) {
+      count_distribution(mean, 1, mean * exp(rnorm(50, 0, 0.3)), NULL, traits)
+    })
+    pit <- simulated_count_pit(distributions, uniforms)
+    counts <- t(vapply(1:3, function(j) {
+      count_quantile(distributions[[j]], uniforms[j, ])
+    }, numeric(40)))
+    ends <- function(shift) {
+      t(vapply(1:3, function(j) {
+        count_distribution_at(distributions[[j]], counts[j, ] - shift)
+      }, numeric(40)))
+    }
+    direct <- list(lower = ends(1), upper = ends(0))
+    expect_identical(simulated_pit_ends(pit), direct)
+    expect_identical(simulated_pit_ends(pit, 2),
+                     lapply(direct, function(x) x[2, , drop = FALSE]))
+    pit
+  }
+  expect_named(kept(3), c("lower", "upper", "at"))
+  large <- kept(1e5)
+  expect_named(large, c("lower", "upper"))
+  expect_identical(dim(large$upper), c(3L, 40L))
+})
+
 test_that("the simulated values are in the order of the test observations", {
   reference <- function(sets) {
     inputs <- reference_inputs(gaussian_model, sets)
