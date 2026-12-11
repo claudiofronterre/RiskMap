@@ -49,7 +49,7 @@
 ##' @param north_arrow `TRUE` to add a north arrow, which needs the ggspatial
 ##'   package, or the corner of the map to put it in, `"tr"`, `"tl"`, `"br"`
 ##'   or `"bl"`. With `TRUE` it goes in the top-right corner, unless the map
-##'   covers more of that corner than of another. Defaults to `FALSE`.
+##'   leaves more room in another. Defaults to `FALSE`.
 ##' @param scale_bar `TRUE` to add a scale bar, which needs the ggspatial
 ##'   package, or the corner of the map to put it in, as for `north_arrow`.
 ##'   With `TRUE` it goes in the bottom-left corner, unless the map covers
@@ -85,7 +85,8 @@
 ##' the map at its bottom left, and with both scales the arrow is on the areas
 ##' and the scale bar on the locations. Their size is a fraction of the
 ##' shorter side of the map, so that they keep their proportions whatever its
-##' shape and size. With `axes = TRUE`, three or four longitudes and
+##' shape and size, except that the arrow is at least 0.8 cm high, to stay
+##' legible on small maps. With `axes = TRUE`, three or four longitudes and
 ##' latitudes are labelled where the range of the map allows, and with several
 ##' maps only on the outer ones, the latitudes on the left and the longitudes
 ##' at the bottom. Labels too close together at the size the figure is drawn
@@ -424,15 +425,18 @@ graticule_axis_breaks <- function(from, to) {
   options[[which.max(counts)]]
 }
 
-#' Longitudes as plotmath, with half a space on each side, so that two labels
-#' a space apart or less count as overlapping
+#' Longitudes as plotmath, written as sf writes them, with half a space on
+#' each side, so that two labels a space apart or less count as overlapping
 #' @noRd
 longitude_labels <- function(values) {
   if (!length(values)) return(character())
   side <- c("*W", "", "*E")[sign(values) + 2]
+  side[abs(values) == 180] <- ""
   space <- 'scriptscriptstyle(" ")'
-  parse(text = paste0(space, '*"', format(abs(values), trim = TRUE),
-                      '"*degree', side, "*", space), keep.source = FALSE)
+  # Ten digits whatever the `digits` option
+  degrees <- format(abs(values), digits = 10, trim = TRUE)
+  parse(text = paste0(space, '*"', degrees, '"*degree', side, "*", space),
+        keep.source = FALSE)
 }
 
 #' The corners of a map for its north arrow and scale bar
@@ -440,7 +444,9 @@ longitude_labels <- function(values) {
 #' A corner given by the user is kept. Otherwise the arrow goes in the top
 #' right and the scale bar in the bottom left, unless the map covers more of
 #' that corner than of another, measured on a box the size of the arrow or of
-#' the bar and its label. On one panel the bar avoids the arrow's corner.
+#' the bar and its label. Among corners alike for the arrow, the one with most
+#' room around it wins, since the arrow has a least size and takes more of a
+#' small panel. On one panel the bar avoids the arrow's corner.
 #' @noRd
 prediction_map_corners <- function(map, north_arrow, scale_bar, same_panel) {
   corners <- list(north_arrow = north_arrow, scale_bar = scale_bar)
@@ -453,7 +459,8 @@ prediction_map_corners <- function(map, north_arrow, scale_bar, same_panel) {
   if (isTRUE(north_arrow)) {
     taken <- if (same_panel && is.character(scale_bar)) scale_bar
     corners$north_arrow <- emptiest_map_corner(footprint, 0.115 * side,
-                                               0.15 * side, "tr", taken)
+                                               0.15 * side, "tr", taken,
+                                               room = 2)
   }
   if (isTRUE(scale_bar)) {
     taken <- if (same_panel && !isFALSE(north_arrow)) corners$north_arrow
@@ -495,14 +502,15 @@ map_shorter_side <- function(box) {
   if (max(sides) > 0) max(sides) else 1
 }
 
-#' The corner of a map whose box of the given size it covers least, the
-#' preferred corner on ties
+#' The corner of a map whose box of the given size it covers least. Ties go to
+#' the corner whose box `room` times as large it covers least, then to the
+#' preferred corner.
 #' @noRd
 emptiest_map_corner <- function(footprint, width, height, preferred,
-                                taken = NULL) {
+                                taken = NULL, room = 1) {
   box <- sf::st_bbox(footprint)
   candidates <- setdiff(unique(c(preferred, "tr", "tl", "br", "bl")), taken)
-  covered <- vapply(candidates, function(corner) {
+  covered <- function(corner, width, height) {
     x <- if (endsWith(corner, "r")) box[["xmax"]] - c(width, 0) else
       box[["xmin"]] + c(0, width)
     y <- if (startsWith(corner, "t")) box[["ymax"]] - c(height, 0) else
@@ -511,9 +519,13 @@ emptiest_map_corner <- function(footprint, width, height, preferred,
                                         xmax = x[[2L]], ymax = y[[2L]]),
                                       crs = sf::st_crs(footprint)))
     inside <- sf::st_intersection(area, footprint)
-    sum(as.numeric(sf::st_area(inside))) / as.numeric(sf::st_area(area))
-  }, numeric(1))
-  candidates[[which.min(round(covered, 2))]]
+    round(sum(as.numeric(sf::st_area(inside))) /
+            as.numeric(sf::st_area(area)), 2)
+  }
+  boxes <- vapply(candidates, covered, numeric(1), width, height)
+  around <- vapply(candidates, covered, numeric(1), room * width,
+                   room * height)
+  candidates[[order(boxes, around)[[1L]]]]
 }
 
 ##' @rdname plot_prediction

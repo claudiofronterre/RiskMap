@@ -200,12 +200,15 @@ With several maps the arrow is on the map at the top right and the bar on the
 map at the bottom left, and with both scales the arrow is on the areas and the
 bar on the locations. Every map had its own arrow and bar, and with both scales
 every panel. Their size is a fraction of the shorter side of the panel (an
-arrow of 10%), so that they keep their proportions on any map. `north_arrow`
+arrow of 10%), so that they keep their proportions on any map. The arrow is at
+least 0.8 cm high, because its "N" has a fixed size and would cover it on a
+small panel. `north_arrow`
 and `scale_bar` take `TRUE` or a corner, `"tr"`, `"tl"`, `"br"` or `"bl"`. With
 `TRUE` the arrow goes in the top right and the bar in the bottom left, unless
 the map covers more of that corner than of another, measured on a box the size
 of the arrow or of the bar and its label, and on one panel the bar avoids the
-arrow's corner. A shape that fills its frame can still meet them, and a corner
+arrow's corner. Among corners alike for the arrow, the one with most room around
+it wins, since the arrow takes more of a small panel. A shape that fills its frame can still meet them, and a corner
 moves them. The corners are found in the coordinates the panel shows, also in
 longitude and latitude, without s2 or lwgeom, and an arrow placed automatically
 avoids a corner given to the bar. The arrow points to true north. `axes = TRUE`

@@ -564,6 +564,15 @@ test_that("the arrow and the scale bar go in the emptiest corners, or where aske
   # The preferred corner wins a tie, here among three covered corners.
   expect_identical(emptiest_map_corner(l_shape, 1.5, 1.5, "bl", taken = "tr"),
                    "bl")
+  # Two corners have room for the box, and only the top left has room around
+  # it. The preferred corner wins unless that room is asked for.
+  notched <- st_sfc(st_polygon(list(rbind(
+    c(0, 0), c(10, 0), c(10, 8), c(8, 8), c(8, 10), c(4, 10), c(4, 6), c(0, 6),
+    c(0, 0)
+  ))), crs = 32631)
+  expect_identical(emptiest_map_corner(notched, 1.5, 1.5, "tr"), "tr")
+  expect_identical(emptiest_map_corner(notched, 1.5, 1.5, "tr", room = 2),
+                   "tl")
 
   skip_if_not_installed("ggspatial")
   prediction <- predict(gaussian_model, prediction_data, seed = 1,
@@ -603,6 +612,25 @@ test_that("the arrow and the scale bar go in the emptiest corners, or where aske
   expect_no_message(longlat <- plot(degrees, north_arrow = TRUE,
                                     scale_bar = TRUE))
   expect_identical(location(longlat, "GeomNorthArrow"), "bl")
+})
+
+test_that("the north arrow has a least size on small maps (#415)", {
+  skip_if_not_installed("ggspatial")
+  prediction <- predict(gaussian_model, prediction_data, seed = 1,
+                        messages = FALSE)
+  map <- plot(prediction, north_arrow = TRUE)
+  arrow <- Filter(function(layer) inherits(layer$geom, "GeomNorthArrow"),
+                  map$layers)[[1L]]
+  # The height in cm on a square panel of the given side
+  height <- function(side) {
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    grid::pushViewport(grid::viewport(width = grid::unit(side, "cm"),
+                                      height = grid::unit(side, "cm")))
+    grid::convertHeight(arrow$geom_params$height, "cm", valueOnly = TRUE)
+  }
+  expect_equal(height(3), 0.8)
+  expect_equal(height(12), 1.2)
 })
 
 test_that("axes label a few longitudes and latitudes, on the outer maps (#415)", {
@@ -686,11 +714,22 @@ test_that("longitudes without room are left out when the map is drawn (#415)", {
   expect_gte(narrow, 2L)
   expect_lt(narrow, 4L)
 
-  # The labels read as those of sf, with the side left out at 0 degrees.
-  labels <- vapply(longitude_labels(c(-10, 0, 9.5)), function(label) {
-    gsub("scriptscriptstyle\\(\" \"\\)| |\\*|\"", "", deparse1(label))
-  }, character(1))
-  expect_identical(labels, c("10.0degreeW", "0.0degree", "9.5degreeE"))
+  # The labels read as those of sf, whatever the `digits` option.
+  withr::local_options(digits = 3)
+  plain <- function(labels) {
+    gsub("scriptscriptstyle\\(\" \"\\)| |\\*|\"", "", labels)
+  }
+  box <- st_bbox(c(xmin = -180, ymin = -10, xmax = 180, ymax = 10), crs = 4326)
+  written <- function(values) {
+    plain(vapply(longitude_labels(values), deparse1, character(1)))
+  }
+  for (values in list(c(-10, 0, 9.5), c(34.05, 34.1, 34.15))) {
+    graticule <- st_graticule(box, lon = values, lat = 0)
+    expect_identical(written(values),
+                     plain(graticule$degree_label[graticule$type == "E"]))
+  }
+  expect_identical(written(c(-180, 178, 180)),
+                   c("180degree", "178degreeE", "180degree"))
 
   # A single location may have no round longitude to label.
   prediction$predictions <- points[1L, ]
