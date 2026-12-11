@@ -1911,7 +1911,8 @@ and variogram are inside their joint envelopes, which depends on how wide the
 envelopes are (#416). `plot_predictive_check()` draws them, and the `outside`
 columns of `$distribution` and `$variogram` record where the observed curve is.
 The printed summary of a check without statistics that are numbers says what
-`plot_predictive_check()` draws.
+`plot_predictive_check()` draws. It says that the prevalences are those of the
+locations when the denominators are all 1, and nothing about them otherwise.
 - `?assessment` says which function answers which question about a model.
 
 ## Cross validation
