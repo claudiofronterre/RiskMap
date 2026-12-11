@@ -74,7 +74,8 @@ perfectly calibrated model.
 The shaded band of the curves, and the area between the dashed lines of the
 histograms, are the 95\% joint band of a correct model with the same test
 sets. The whole curve, or all the bars together, of a correct model is inside
-it with a probability of 95\%.
+it with a probability of 95\%. Where a curve is outside the band, it is
+orange.
 
 Each panel gives the area between the curve and the identity line, \code{PIT_area},
 and, after "Below", \code{PIT_area_limit}. It is a 95\% limit and not a certainty. The

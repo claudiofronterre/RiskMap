@@ -60,6 +60,59 @@ test_that("plot_cross_validation() draws a calibration curve for each model", {
   expect_identical(nrow(one$data), 101L)
 })
 
+test_that("the part of a calibration curve outside its band is orange", {
+  orange <- function(x, ...) {
+    p <- plot_cross_validation(x, ...)
+    is_segment <- vapply(p$layers, function(layer) {
+      inherits(layer$geom, "GeomSegment") && is.data.frame(layer$data) &&
+        "curve_end" %in% names(layer$data)
+    }, logical(1))
+    if (!any(is_segment)) return(NULL)
+    ggplot2::layer_data(p, which(is_segment))
+  }
+  # Both curves inside a band around them
+  x <- cross_validation
+  curves <- x$calibration$curves
+  curves$lower <- curves$curve - 0.1
+  curves$upper <- curves$curve + 0.1
+  x$calibration$curves <- curves
+  expect_null(orange(x))
+
+  # Model b is 0.1 above its band at u = 0.5 alone, and 0.1 inside next to it,
+  # so it crosses the limit half way to the values on each side.
+  one <- which(curves$model == "model_b")[51]
+  above <- x
+  above$calibration$curves$upper[one] <- curves$curve[one] - 0.1
+  drawn <- orange(above)
+  expect_identical(as.integer(drawn$PANEL), c(2L, 2L))
+  expect_identical(unique(drawn$colour), "#D55E00")
+  expect_equal(drawn$x, c(0.495, 0.5))
+  expect_equal(drawn$xend, c(0.5, 0.505))
+  expect_equal(drawn$y, c(mean(curves$curve[one - 1:0]), curves$curve[one]))
+  expect_equal(drawn$yend, c(curves$curve[one], mean(curves$curve[one + 0:1])))
+
+  # Below the band at the last two values of model a, up to its last value and
+  # not on to the first one of model b.
+  last <- which(curves$model == "model_a")[100:101]
+  below <- x
+  below$calibration$curves$lower[last] <- curves$curve[last] + 0.1
+  drawn <- orange(below)
+  expect_identical(as.integer(drawn$PANEL), c(1L, 1L))
+  expect_equal(drawn$x, c(0.985, 0.99))
+  expect_equal(drawn$xend, c(0.99, 1))
+
+  # A curve on its limit, but for rounding error, is inside.
+  touching <- x
+  touching$calibration$curves$lower[last] <- curves$curve[last] + 1e-12
+  expect_null(orange(touching))
+
+  # A model without a band has none of it.
+  expect_null(orange(binary_scores(above, "model_b")))
+  without <- above
+  without$calibration$curves[c("lower", "upper")] <- NA_real_
+  expect_null(orange(without))
+})
+
 test_that("plot_cross_validation() draws PIT histograms", {
   for (bins in c(5, 10, 20)) {
     p <- plot_cross_validation(cross_validation, style = "histogram",
