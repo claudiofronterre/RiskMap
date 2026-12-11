@@ -282,14 +282,17 @@ plot_calibration <- function(x, models, style, bins, colour) {
 ##'
 ##' Three, or the fewest up to six that tell each area from its limit, so that
 ##' no panel shows the same number for both when the model is above or below
-##' the limit. They are the same in every panel.
+##' the limit. They are the same in every panel. An area and a limit that six
+##' decimals don't tell apart count as equal.
 ##' @param area,limit The areas and limits of the models that have a limit.
 ##' @noRd
 area_digits <- function(area, limit) {
-  distinct <- area != limit
+  alike <- function(digits) {
+    format_area(area, digits) == format_area(limit, digits)
+  }
+  equal <- alike(6L)
   for (digits in 3:6) {
-    alike <- format_area(area, digits) == format_area(limit, digits)
-    if (!any(alike & distinct)) break
+    if (!any(alike(digits) & !equal)) break
   }
   digits
 }

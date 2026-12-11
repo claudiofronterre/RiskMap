@@ -46,6 +46,7 @@ test_that("plot_cross_validation() draws a calibration curve for each model", {
   expect_identical(area_digits(0.03541, 0.03539), 5L)
   # Equal numbers, or none, need no more.
   expect_identical(area_digits(0.035, 0.035), 3L)
+  expect_identical(area_digits(c(0.1 + 0.2, 0.02), c(0.3, 0.05)), 3L)
   expect_identical(area_digits(numeric(), numeric()), 3L)
   without <- cross_validation
   without$calibration$area$PIT_area_limit <- NA_real_
