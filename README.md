@@ -35,8 +35,14 @@ With RiskMap you can:
 
 ## Installation
 
-RiskMap 2.0 is not yet on CRAN, so install it from GitHub. It contains
-C++ code, which needs
+Install RiskMap from CRAN:
+
+``` r
+install.packages("RiskMap")
+```
+
+or the development version from GitHub. RiskMap contains C++ code, so
+installing it from GitHub needs
 [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, and
 the Xcode command line tools and [GNU
 Fortran](https://mac.r-project.org/tools/) on macOS.
@@ -45,9 +51,6 @@ Fortran](https://mac.r-project.org/tools/) on macOS.
 # install.packages("remotes")
 remotes::install_github("claudiofronterre/RiskMap")
 ```
-
-`install.packages("RiskMap")` installs RiskMap 1.0.0 from CRAN, whose
-interface is different.
 
 ## Get started
 
