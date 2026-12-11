@@ -29,6 +29,24 @@ test_that("plot_cross_validation() draws a calibration curve for each model", {
   expect_match(text[2], paste("Below", formatC(area$PIT_area_limit[2],
                                                format = "f", digits = 3),
                               "if calibrated"), fixed = TRUE)
+  # An area and a limit that three decimals don't tell apart have as many as
+  # they need, in every panel and in both styles.
+  close <- cross_validation
+  close$calibration$area$PIT_area <- c(0.0354, 0.02)
+  close$calibration$area$PIT_area_limit <- c(0.0348, 0.05)
+  for (style in c("curve", "histogram")) {
+    expect_identical(
+      layer_data_of(plot_cross_validation(close, style = style),
+                    "GeomText")$label,
+      c("Area 0.0354\nBelow 0.0348 if calibrated",
+        "Area 0.0200\nBelow 0.0500 if calibrated")
+    )
+  }
+  expect_identical(area_digits(c(0.0354, 0.1), c(0.0361, 0.2)), 3L)
+  expect_identical(area_digits(0.03541, 0.03539), 5L)
+  # Equal numbers, or none, need no more.
+  expect_identical(area_digits(0.035, 0.035), 3L)
+  expect_identical(area_digits(numeric(), numeric()), 3L)
   without <- cross_validation
   without$calibration$area$PIT_area_limit <- NA_real_
   expect_no_match(layer_data_of(plot_cross_validation(without), "GeomText")$label,

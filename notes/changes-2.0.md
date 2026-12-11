@@ -2142,6 +2142,9 @@ a row for each model and test observation (`model`, `test_set`, `row`, `CRPS`,
 calibration curves with the 95% band of a correct model and the simulated curves
 on 101 levels, `test_sets`, `refit`, `family` and `failures`. It held nested lists
 for each model, metric and test set.
+- The areas and limits printed on the panels of `plot_cross_validation()` have
+three decimals, or as many as it takes, up to six, to tell each area from its
+limit.
 - `summary()` of a cross-validation is a data frame with a row for each model.
 Observations in several test sets count once, with the average of their scores.
 With `reference` it gives the differences of the scores from those of a model,
