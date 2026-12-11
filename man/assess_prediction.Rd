@@ -237,7 +237,10 @@ not finite, is outside the range of the family or gives counts above
 
 \examples{
 data(italy_sim)
-example_data <- italy_sim[1:100, ]
+# italy_sim has ten rows at each location: take two rows at each of the
+# first 25 locations
+example_data <- italy_sim[sort(c(seq(1, 250, by = 10),
+                                 seq(2, 250, by = 10))), ]
 fit <- glgpm(y ~ gp(), data = example_data, family = "gaussian",
              messages = FALSE)
 covariate_fit <- glgpm(y ~ log(pop_dens) + gp(), data = example_data,
@@ -251,10 +254,9 @@ result <- assess_prediction(
   seed = 1
 )
 summary(result, reference = "intercept")
-plot_cross_validation(result)
 
 # Test sets given as rows of the data
-result <- assess_prediction(fit, list(1:50, 51:100), seed = 1)
+result <- assess_prediction(fit, list(1:25, 26:50), seed = 1)
 summary(result)
 
 }

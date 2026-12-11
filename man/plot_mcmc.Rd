@@ -53,9 +53,11 @@ thinning, the samples are numbered in order.
 \examples{
 data(liberia)
 liberia <- sf::st_as_sf(liberia, coords = c("long", "lat"), crs = 4326)
+# fewer samples than the default, to keep the example fast
+control_mcmc <- set_control_mcmc(n_draws = 500, burnin = 500, thin = 5)
 fit <- glgpm(npos ~ log(elevation) + gp(), denominator = ntest,
              data = liberia, distance_crs = 32629, family = "binomial",
-             messages = FALSE)
+             control_mcmc = control_mcmc, seed = 1, messages = FALSE)
 plot_mcmc(fit)
 plot_mcmc(fit, check_mean = FALSE, locations = c(10, 20))
 }
