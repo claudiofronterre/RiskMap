@@ -213,10 +213,15 @@
 ##'
 ##' data(italy_sim)
 ##'
+##' # italy_sim has ten rows at each location: take two rows at each of the
+##' # first 25 locations
+##' italy_subset <- italy_sim[sort(c(seq(1, 250, by = 10),
+##'                                  seq(2, 250, by = 10))), ]
+##'
 ##' # intercept only
 ##' fit <- glgpm(
 ##'   formula = y ~ gp(),
-##'   data = italy_sim[1:100,],
+##'   data = italy_subset,
 ##'   family = "gaussian",
 ##'   messages = FALSE
 ##' )
@@ -231,7 +236,7 @@
 ##' # add a random effect
 ##' fit <- glgpm(
 ##'   formula = y ~ gp() + re(province),
-##'   data = italy_sim[1:100,],
+##'   data = italy_subset,
 ##'   family = "gaussian",
 ##'   messages = FALSE
 ##' )
@@ -241,7 +246,7 @@
 ##' # estimate the nugget
 ##' fit <- glgpm(
 ##'   formula = y ~ gp(nugget = TRUE),
-##'   data = italy_sim[1:100,],
+##'   data = italy_subset,
 ##'   family = "gaussian",
 ##'   messages = FALSE
 ##' )
