@@ -2151,7 +2151,7 @@ each test set are no longer printed. `to_table()` takes `reference` too.
 `"curve"` or `"histogram"`, `score`, `reference`, `model`, `bins` and `colour`,
 instead of `metric`, `pit_mode`, `pit_test_set`, `combine_pit` and `model`. Each model
 has a calibration panel with the 95% joint band of a correct model and the area with
-its limit, and the histogram is the nonrandomised one of Czado, Gneiting and Held
+its limit, the part of the curve outside the band is orange, and the histogram is the nonrandomised one of Czado, Gneiting and Held
 (2009). With `reference`, the maps show differences of scores on a diverging scale,
 green where they are better and orange where they are worse, which readers with red
 and green deficiencies can tell apart. The scales of the maps end at the 98th

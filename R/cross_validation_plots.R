@@ -122,7 +122,8 @@ validation_map_theme <- function() {
 ##' The shaded band of the curves, and the area between the dashed lines of the
 ##' histograms, are the 95% joint band of a correct model with the same test
 ##' sets. The whole curve, or all the bars together, of a correct model is inside
-##' it with a probability of 95%.
+##' it with a probability of 95%. Where a curve is outside the band, it is
+##' orange.
 ##'
 ##' Each panel gives the area between the curve and the identity line, `PIT_area`,
 ##' and, after "Below", `PIT_area_limit`. It is a 95% limit and not a certainty. The
@@ -300,16 +301,54 @@ plot_calibration_curves <- function(x, models, area, banded, colours) {
     geom_ribbon(data = band, aes(ymin = .data$lower, ymax = .data$upper),
                 fill = colours$band)
   }
+  outside <- curve_outside_band(band)
+  outside_layer <- if (nrow(outside)) {
+    geom_segment(data = outside, aes(y = .data$curve, xend = .data$u_end,
+                                     yend = .data$curve_end),
+                 colour = colours$contrast, linewidth = 0.7, lineend = "round")
+  }
   ggplot(curves, aes(x = .data$u)) +
     band_layer +
     annotate("segment", x = 0, y = 0, xend = 1, yend = 1, linetype = "22",
              colour = colours$reference, linewidth = 0.4) +
     geom_line(aes(y = .data$curve), colour = colours$line, linewidth = 0.7) +
+    outside_layer +
     area_labels(area, colours, y = 0.03, vjust = 0) +
     scale_y_continuous(breaks = seq(0, 1, 0.25),
                        labels = c("0", "0.25", "0.5", "0.75", "1")) +
     coord_fixed(xlim = c(0, 1), ylim = c(0, 1), expand = FALSE) +
     labs(y = "Cumulative distribution of the PIT")
+}
+
+##' The parts of calibration curves that are outside their bands
+##'
+##' The curves and the limits are straight between two values of `u`, so each
+##' part starts and ends where the line of the curve crosses that of the limit.
+##' @param curves The curves of models with a band, with their limits.
+##' @param tolerance The distance from a limit that is rounding error.
+##' @return A data frame with one row for each segment outside, its `model` and
+##'   its ends, (`u`, `curve`) and (`u_end`, `curve_end`).
+##' @noRd
+curve_outside_band <- function(curves, tolerance = 1e-8) {
+  # The first end of each segment, where its model goes on to a second one.
+  first <- which(curves$model[-1L] == curves$model[-nrow(curves)])
+  segments <- function(beyond) {
+    beyond[abs(beyond) < tolerance] <- 0
+    start <- beyond[first]
+    end <- beyond[first + 1L]
+    crossing <- start / (start - end)
+    from <- ifelse(start < 0, crossing, 0)
+    to <- ifelse(end < 0, crossing, 1)
+    at <- function(value, share) {
+      value[first] + share * (value[first + 1L] - value[first])
+    }
+    data.frame(model = curves$model[first],
+               u = at(curves$u, from), curve = at(curves$curve, from),
+               u_end = at(curves$u, to),
+               curve_end = at(curves$curve, to))[which(pmax(start, end) > 0), ]
+  }
+  rbind(segments(curves$curve - curves$upper),
+        segments(curves$lower - curves$curve))
 }
 
 ##' The histograms of the PIT of the models, with the band of a correct model
