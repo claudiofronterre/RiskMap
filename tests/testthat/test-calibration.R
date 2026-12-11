@@ -379,10 +379,65 @@ test_that("counts have the PIT of counts from their predictive distributions", {
                         uniforms[j, ] <= upper[j, ] + 1e-12), label = name)
     }
     if (name == "bernoulli") expect_true(all(upper[lower > 0] == 1))
+    # The result keeps them, for the calibration of groups of observations.
+    expect_identical(simulated_pit_ends(out$pit),
+                     list(lower = lower, upper = upper), label = name)
+    expect_identical(simulated_pit_ends(out$pit, c(6, 2)),
+                     list(lower = lower[c(6, 2), ], upper = upper[c(6, 2), ]),
+                     label = name)
     curves <- pit_curves(t(lower), t(upper), area_levels())
     expect_equal(out$curves, curves[, seq(1, 1001, by = 10)], label = name)
     expect_true(all(is.finite(out$areas) & out$areas > 0), label = name)
   }
+})
+
+test_that("the PIT of large simulated counts is kept as it is", {
+  traits <- family_traits("poisson")
+  set.seed(28)
+  uniforms <- matrix(runif(3 * 40), 3)
+  kept <- function(mean) {
+    distributions <- lapply(1:3, function(j) {
+      count_distribution(mean, 1, mean * exp(rnorm(50, 0, 0.3)), NULL, traits)
+    })
+    pit <- simulated_count_pit(distributions, uniforms)
+    counts <- t(vapply(1:3, function(j) {
+      count_quantile(distributions[[j]], uniforms[j, ])
+    }, numeric(40)))
+    ends <- function(shift) {
+      t(vapply(1:3, function(j) {
+        count_distribution_at(distributions[[j]], counts[j, ] - shift)
+      }, numeric(40)))
+    }
+    direct <- list(lower = ends(1), upper = ends(0))
+    expect_identical(simulated_pit_ends(pit), direct)
+    expect_identical(simulated_pit_ends(pit, 2),
+                     lapply(direct, function(x) x[2, , drop = FALSE]))
+    pit
+  }
+  expect_named(kept(3), c("lower", "upper", "at"))
+  large <- kept(1e5)
+  expect_named(large, c("lower", "upper"))
+  expect_identical(dim(large$upper), c(3L, 40L))
+})
+
+test_that("the simulated values are in the order of the test observations", {
+  reference <- function(sets) {
+    inputs <- reference_inputs(gaussian_model, sets)
+    calibration_reference(gaussian_model, inputs$test_sets, inputs$predictive,
+                          30L, c(2L, 1L), n_candidates = 8L)$pit
+  }
+  first <- simulated_pit_ends(reference(list(c(1, 4, 6), c(9, 7))))$lower
+  second <- simulated_pit_ends(reference(list(c(9, 7), c(6, 1, 4))))$lower
+  expect_equal(first[4:5, ], second[1:2, ])
+  expect_equal(first[c(3, 1, 2), ], second[3:5, ])
+  # A test set without scores has none.
+  inputs <- reference_inputs(gaussian_model, list(c(1, 4, 6), c(9, 7)))
+  inputs$predictive[1L] <- list(NULL)
+  second_only <- calibration_reference(
+    gaussian_model, inputs$test_sets, inputs$predictive, 30L, c(2L, 1L),
+    n_candidates = 8L
+  )$pit
+  expect_equal(second_only$lower, first[4:5, ])
 })
 
 test_that("counts drawn at known parameters have a calibrated reference", {
