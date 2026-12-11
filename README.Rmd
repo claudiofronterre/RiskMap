@@ -24,18 +24,19 @@ set.seed(2026)
 <!-- badges: start -->
 [![CRAN status](https://www.r-pkg.org/badges/version/RiskMap)](https://CRAN.R-project.org/package=RiskMap)
 [![R-CMD-check](https://github.com/claudiofronterre/RiskMap/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/claudiofronterre/RiskMap/actions/workflows/R-CMD-check.yaml)
+![Coverage](https://raw.githubusercontent.com/claudiofronterre/RiskMap/main/coverage.svg)
 <!-- badges: end -->
 
 Model-based geostatistics in R. Fit spatial models to survey data, predict
 disease risk at locations and over areas, and quantify its uncertainty.
 
-RiskMap implements generalised linear geostatistical models for Gaussian,
+RiskMap implements generalised linear Gaussian process models (GLGPMs) for Gaussian,
 binomial, Poisson and negative binomial outcomes, fitted by Monte Carlo maximum
 likelihood, or by exact maximum likelihood for Gaussian outcomes. It was
 developed for public health, for example to map the prevalence of a disease
-from surveys, and applies to any outcome measured at geo-referenced locations.
+from surveys, but can be applied to any outcome measured at geo-referenced locations.
 
-With RiskMap you can
+With RiskMap you can:
 
 - choose a projection that keeps distances accurate, explore spatial
   correlation, and download population counts from WorldPop,
@@ -48,18 +49,22 @@ With RiskMap you can
 
 ## Installation
 
-RiskMap 2.0 is not yet on CRAN, so install it from GitHub. It contains C++
-code, which needs [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on
-Windows, and the Xcode command line tools and
-[GNU Fortran](https://mac.r-project.org/tools/) on macOS.
+Install RiskMap from CRAN:
+
+```{r install-cran, eval = FALSE}
+install.packages("RiskMap")
+```
+
+or the development version from GitHub. RiskMap contains C++ code, so
+installing it from GitHub needs
+[Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, and the
+Xcode command line tools and [GNU Fortran](https://mac.r-project.org/tools/)
+on macOS.
 
 ```{r install, eval = FALSE}
 # install.packages("remotes")
 remotes::install_github("claudiofronterre/RiskMap")
 ```
-
-`install.packages("RiskMap")` installs RiskMap 1.0.0 from CRAN, whose
-interface is different.
 
 ## Get started
 
