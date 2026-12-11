@@ -77,6 +77,15 @@ without data. The distance \code{min_dist} of \code{"spaced"} is between the
 locations of a test set, which keeps them spread over the region. It isn't
 a distance from the training data.
 
+The test sets of \code{"spaced"} are drawn independently of each other, so a
+location can be in several of them or in none, and more test sets cover more
+of the locations. The other methods test every location once, or once in
+each repeat. Where many locations are close together, as around a town, each
+test set of \code{"spaced"} has few of them. Its test locations are then further
+from their training data than those of leave-one-out or random test sets, as
+are most of the places on a map of the whole region. How much further
+depends on the data, and \code{plot_test_sets()} shows it.
+
 Distances and clusters are computed on projected coordinates, as in
 \code{\link[=glgpm]{glgpm()}}. Data in longitude and latitude are projected to the CRS that
 \code{\link[=propose_crs]{propose_crs()}} gives, and a fit has the CRS and the units of distance of
