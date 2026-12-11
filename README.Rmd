@@ -24,7 +24,7 @@ set.seed(2026)
 <!-- badges: start -->
 [![CRAN status](https://www.r-pkg.org/badges/version/RiskMap)](https://CRAN.R-project.org/package=RiskMap)
 [![R-CMD-check](https://github.com/claudiofronterre/RiskMap/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/claudiofronterre/RiskMap/actions/workflows/R-CMD-check.yaml)
-[!Coverage](coverage.svg)
+![Coverage](https://raw.githubusercontent.com/claudiofronterre/RiskMap/main/coverage.svg)
 <!-- badges: end -->
 
 Model-based geostatistics in R. Fit spatial models to survey data, predict

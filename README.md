@@ -8,20 +8,21 @@
 [![CRAN
 status](https://www.r-pkg.org/badges/version/RiskMap)](https://CRAN.R-project.org/package=RiskMap)
 [![R-CMD-check](https://github.com/claudiofronterre/RiskMap/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/claudiofronterre/RiskMap/actions/workflows/R-CMD-check.yaml)
+![Coverage](https://raw.githubusercontent.com/claudiofronterre/RiskMap/main/coverage.svg)
 <!-- badges: end -->
 
 Model-based geostatistics in R. Fit spatial models to survey data,
 predict disease risk at locations and over areas, and quantify its
 uncertainty.
 
-RiskMap implements generalised linear geostatistical models for
-Gaussian, binomial, Poisson and negative binomial outcomes, fitted by
-Monte Carlo maximum likelihood, or by exact maximum likelihood for
+RiskMap implements generalised linear Gaussian process models (GLGPMs)
+for Gaussian, binomial, Poisson and negative binomial outcomes, fitted
+by Monte Carlo maximum likelihood, or by exact maximum likelihood for
 Gaussian outcomes. It was developed for public health, for example to
-map the prevalence of a disease from surveys, and applies to any outcome
-measured at geo-referenced locations.
+map the prevalence of a disease from surveys, but can be applied to any
+outcome measured at geo-referenced locations.
 
-With RiskMap you can
+With RiskMap you can:
 
 - choose a projection that keeps distances accurate, explore spatial
   correlation, and download population counts from WorldPop,
