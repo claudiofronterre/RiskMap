@@ -119,6 +119,17 @@ clusters suit predictions in areas without data. The distance `min_dist`
 of `"spaced"` is between the locations of a test set, which keeps them
 spread over the region. It isn't a distance from the training data.
 
+The test sets of `"spaced"` are drawn independently of each other, so a
+location can be in several of them or in none, and more test sets cover
+more of the locations. The other methods test every location once, or
+once in each repeat. Where many locations are close together, as around
+a town, each test set of `"spaced"` has few of them. Its test locations
+are then further from their training data than those of leave-one-out or
+random test sets, as are most of the places on a map of the whole
+region. How much further depends on the data, and
+[`plot_test_sets()`](https://claudiofronterre.github.io/RiskMap/reference/plot_test_sets.md)
+shows it.
+
 Distances and clusters are computed on projected coordinates, as in
 [`glgpm()`](https://claudiofronterre.github.io/RiskMap/reference/glgpm.md).
 Data in longitude and latitude are projected to the CRS that
