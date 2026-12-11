@@ -130,7 +130,8 @@ shorter side of the map, so that they keep their proportions whatever its
 shape and size. With \code{axes = TRUE}, three or four longitudes and
 latitudes are labelled where the range of the map allows, and with several
 maps only on the outer ones, the latitudes on the left and the longitudes
-at the bottom.
+at the bottom. Labels too close together at the size the figure is drawn
+are left out, and a larger figure shows them.
 }
 \examples{
 data(italy_sim)

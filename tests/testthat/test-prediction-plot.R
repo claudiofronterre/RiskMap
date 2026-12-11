@@ -658,6 +658,46 @@ test_that("the axes have two to four longitudes, also across the antimeridian", 
   expect_true(all(fiji$x >= -180 & fiji$x <= 180))
 })
 
+test_that("longitudes without room are left out when the map is drawn (#415)", {
+  # The number of longitudes drawn on a PDF of the given width, each with its
+  # side as a string of its own
+  drawn <- function(map, width) {
+    file <- withr::local_tempfile(fileext = ".pdf")
+    grDevices::pdf(file, width = width, height = 3, compress = FALSE)
+    print(map)
+    grDevices::dev.off()
+    sum(grepl("\\([EW]\\) Tj", readLines(file, warn = FALSE),
+              useBytes = TRUE))
+  }
+  points <- st_sf(
+    response_mean = c(0.1, 0.2, 0.3, 0.4),
+    geometry = st_sfc(st_point(c(-11.4, 4.4)), st_point(c(-7.4, 4.4)),
+                      st_point(c(-11.4, 8.5)), st_point(c(-7.4, 8.5)),
+                      crs = 4326)
+  )
+  prediction <- structure(
+    list(predictions = points, boundaries = NULL, boundary_summary = NULL,
+         family = "binomial", summaries = "mean"),
+    class = "RiskMap_prediction"
+  )
+  map <- plot(prediction, axes = TRUE)
+  expect_identical(drawn(map, 5), 4L)
+  narrow <- drawn(map, 1.4)
+  expect_gte(narrow, 2L)
+  expect_lt(narrow, 4L)
+
+  # The labels read as those of sf, with the side left out at 0 degrees.
+  labels <- vapply(longitude_labels(c(-10, 0, 9.5)), function(label) {
+    gsub("scriptscriptstyle\\(\" \"\\)| |\\*|\"", "", deparse1(label))
+  }, character(1))
+  expect_identical(labels, c("10.0degreeW", "0.0degree", "9.5degreeE"))
+
+  # A single location may have no round longitude to label.
+  prediction$predictions <- points[1L, ]
+  expect_no_error(ggplot2::ggplotGrob(plot(prediction, axes = TRUE)))
+  expect_length(longitude_labels(numeric()), 0L)
+})
+
 test_that("a threshold is found whatever the rounding of its last bits", {
   thresholds <- seq(0.1, 0.5, 0.1)
   expect_false(0.3 %in% thresholds)

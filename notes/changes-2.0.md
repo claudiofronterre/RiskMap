@@ -210,8 +210,11 @@ moves them. The corners are found in the coordinates the panel shows, also in
 longitude and latitude, without s2 or lwgeom, and an arrow placed automatically
 avoids a corner given to the bar. The arrow points to true north. `axes = TRUE`
 labels three or four longitudes and latitudes where the range allows, also
-across the antimeridian, with ticks and thin axis lines and no graticule, and with several maps only the outer ones, the latitudes on the
-first column and the longitudes on maps with none below them (#415).
+across the antimeridian, with ticks and thin axis lines and no graticule, and
+with several maps only the outer ones, the latitudes on the first column and
+the longitudes on maps with none below them. Labels less than about a space
+apart at the size the figure is drawn are left out and their ticks stay, as for
+the longitudes of eight maps on 8 by 8 inches (#415).
 
 ## Datasets
 - Apart from `liberia`, all datasets are now in an simple features (sf) format.

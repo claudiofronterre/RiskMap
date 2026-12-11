@@ -88,7 +88,8 @@
 ##' shape and size. With `axes = TRUE`, three or four longitudes and
 ##' latitudes are labelled where the range of the map allows, and with several
 ##' maps only on the outer ones, the latitudes on the left and the longitudes
-##' at the bottom.
+##' at the bottom. Labels too close together at the size the figure is drawn
+##' are left out, and a larger figure shows them.
 ##'
 ##' @return A `ggplot` object. When several quantities, summaries or
 ##'   thresholds are requested, a `patchwork` object combining one `ggplot`
@@ -320,8 +321,13 @@ plot_prediction <- function(
     # coord_sf() reads the breaks of the position scales as longitudes and
     # latitudes.
     graticule <- prediction_graticule_breaks(panels)
-    map <- map + scale_x_continuous(breaks = graticule$x) +
-      scale_y_continuous(breaks = graticule$y)
+    # Labels too close together at the size the map is drawn are left out,
+    # and their ticks stay.
+    labels_apart <- guide_axis(check.overlap = TRUE)
+    map <- map +
+      scale_x_continuous(breaks = graticule$x, labels = longitude_labels,
+                         guide = labels_apart) +
+      scale_y_continuous(breaks = graticule$y, guide = labels_apart)
     axis_colour <- "grey30"
     map <- map + theme(
       axis.text = element_text(size = 7.5, colour = axis_colour),
@@ -416,6 +422,17 @@ graticule_axis_breaks <- function(from, to) {
   found <- which(counts == 2L)
   if (length(found)) return(options[[found[[1L]]]])
   options[[which.max(counts)]]
+}
+
+#' Longitudes as plotmath, with half a space on each side, so that two labels
+#' a space apart or less count as overlapping
+#' @noRd
+longitude_labels <- function(values) {
+  if (!length(values)) return(character())
+  side <- c("*W", "", "*E")[sign(values) + 2]
+  space <- 'scriptscriptstyle(" ")'
+  parse(text = paste0(space, '*"', format(abs(values), trim = TRUE),
+                      '"*degree', side, "*", space), keep.source = FALSE)
 }
 
 #' The corners of a map for its north arrow and scale bar
