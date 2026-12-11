@@ -248,15 +248,16 @@ plot_calibration <- function(x, models, style, bins, colour) {
   if (!nrow(area)) {
     abort_input("{.arg x} has no scores to assess the calibration with.", arg = "x")
   }
-  area$label <- paste0("Area ", format_area(area$PIT_area))
   # The area, the limit and the band of binary outcomes are not a check of
   # calibration, so these panels show none of them.
   binary <- unname(binary_models(x)[area$model])
   # A limit needs at least 19 simulated curves.
   limited <- is.finite(area$PIT_area_limit) & !binary
+  digits <- area_digits(area$PIT_area[limited], area$PIT_area_limit[limited])
+  area$label <- paste0("Area ", format_area(area$PIT_area, digits))
   area$label[limited] <- paste0(
-    area$label[limited], "\nBelow ", format_area(area$PIT_area_limit[limited]),
-    " if calibrated"
+    area$label[limited], "\nBelow ",
+    format_area(area$PIT_area_limit[limited], digits), " if calibrated"
   )
   area$label[binary] <- "Not a check of calibration\nfor binary outcomes"
   banded <- area$model[!binary]
@@ -280,9 +281,28 @@ plot_calibration <- function(x, models, style, bins, colour) {
   out
 }
 
-##' An area of a calibration curve with three decimals
+##' The decimals of the areas and limits of a figure
+##'
+##' Three, or the fewest up to six that tell each area from its limit, so that
+##' no panel shows the same number for both when the model is above or below
+##' the limit. They are the same in every panel. An area and a limit that six
+##' decimals don't tell apart count as equal.
+##' @param area,limit The areas and limits of the models that have a limit.
 ##' @noRd
-format_area <- function(area) formatC(area, format = "f", digits = 3L)
+area_digits <- function(area, limit) {
+  alike <- function(digits) {
+    format_area(area, digits) == format_area(limit, digits)
+  }
+  equal <- alike(6L)
+  for (digits in 3:6) {
+    if (!any(alike(digits) & !equal)) break
+  }
+  digits
+}
+
+##' An area of a calibration curve, with a number of decimals
+##' @noRd
+format_area <- function(area, digits) formatC(area, format = "f", digits = digits)
 
 ##' The areas of the models, in small text in a corner of their panels
 ##' @noRd

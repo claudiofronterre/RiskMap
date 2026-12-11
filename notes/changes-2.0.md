@@ -2156,6 +2156,9 @@ its limit, and the histogram is the nonrandomised one of Czado, Gneiting and Hel
 green where they are better and orange where they are worse, which readers with red
 and green deficiencies can tell apart. The scales of the maps end at the 98th
 percentile.
+- The areas and limits printed on the panels of `plot_cross_validation()` have
+three decimals, or as many as it takes, up to six, to tell each area from its
+limit.
 - The plots of assessments are green (`#00857F` and paler versions of it) by default,
 and their `colour` argument changes it.
 - spatialEco and spatialsample are no longer suggested.
