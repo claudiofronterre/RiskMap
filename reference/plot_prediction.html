@@ -63,6 +63,7 @@ same.</p>
 <span>  breaks <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  north_arrow <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  scale_bar <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  axes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -144,13 +145,22 @@ such as <code>c(0, 0.05, 0.1, 0.2, 1)</code>.</p></dd>
 
 
 <dt id="arg-north-arrow">north_arrow<a class="anchor" aria-label="anchor" href="#arg-north-arrow"></a></dt>
-<dd><p>Logical. Add a north arrow, which needs the
-ggspatial package. Defaults to <code>FALSE</code>.</p></dd>
+<dd><p><code>TRUE</code> to add a north arrow, which needs the ggspatial
+package, or the corner of the map to put it in, <code>"tr"</code>, <code>"tl"</code>, <code>"br"</code>
+or <code>"bl"</code>. With <code>TRUE</code> it goes in the top-right corner, unless the map
+leaves more room in another. Defaults to <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-scale-bar">scale_bar<a class="anchor" aria-label="anchor" href="#arg-scale-bar"></a></dt>
-<dd><p>Logical. Add a scale bar, which needs the ggspatial
-package. Defaults to <code>FALSE</code>.</p></dd>
+<dd><p><code>TRUE</code> to add a scale bar, which needs the ggspatial
+package, or the corner of the map to put it in, as for <code>north_arrow</code>.
+With <code>TRUE</code> it goes in the bottom-left corner, unless the map covers
+more of that corner than of another. Defaults to <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-axes">axes<a class="anchor" aria-label="anchor" href="#arg-axes"></a></dt>
+<dd><p>Logical. Label the axes with longitude and latitude, with
+ticks and axis lines. Defaults to <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -182,6 +192,17 @@ the same scale as the locations (<code>"mean"</code>, <code>"median"</code>, <co
 <code>"max"</code>).</p>
 <p>Outlines of the <code>boundaries</code> supplied to <code><a href="predict.RiskMap.html">predict.RiskMap()</a></code> are drawn
 automatically on location-level maps.</p>
+<p>A figure has one north arrow and one scale bar. With several maps, the
+arrow is on the map at the top right of the figure and the scale bar on
+the map at its bottom left, and with both scales the arrow is on the areas
+and the scale bar on the locations. Their size is a fraction of the
+shorter side of the map, so that they keep their proportions whatever its
+shape and size, except that the arrow is at least 0.8 cm high, to stay
+legible on small maps. With <code>axes = TRUE</code>, three or four longitudes and
+latitudes are labelled where the range of the map allows, and with several
+maps only on the outer ones, the latitudes on the left and the longitudes
+at the bottom. Labels too close together at the size the figure is drawn
+are left out, and a larger figure shows them.</p>
     </div>
 
     <div class="section level2">

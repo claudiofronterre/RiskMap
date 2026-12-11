@@ -21,6 +21,7 @@ plot_prediction(
   breaks = NULL,
   north_arrow = FALSE,
   scale_bar = FALSE,
+  axes = FALSE,
   ...
 )
 
@@ -110,13 +111,22 @@ plot(x, ...)
 
 - north_arrow:
 
-  Logical. Add a north arrow, which needs the ggspatial package.
-  Defaults to `FALSE`.
+  `TRUE` to add a north arrow, which needs the ggspatial package, or the
+  corner of the map to put it in, `"tr"`, `"tl"`, `"br"` or `"bl"`. With
+  `TRUE` it goes in the top-right corner, unless the map leaves more
+  room in another. Defaults to `FALSE`.
 
 - scale_bar:
 
-  Logical. Add a scale bar, which needs the ggspatial package. Defaults
-  to `FALSE`.
+  `TRUE` to add a scale bar, which needs the ggspatial package, or the
+  corner of the map to put it in, as for `north_arrow`. With `TRUE` it
+  goes in the bottom-left corner, unless the map covers more of that
+  corner than of another. Defaults to `FALSE`.
+
+- axes:
+
+  Logical. Label the axes with longitude and latitude, with ticks and
+  axis lines. Defaults to `FALSE`.
 
 - ...:
 
@@ -154,6 +164,18 @@ the locations (`"mean"`, `"median"`, `"min"` or `"max"`).
 Outlines of the `boundaries` supplied to
 [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md)
 are drawn automatically on location-level maps.
+
+A figure has one north arrow and one scale bar. With several maps, the
+arrow is on the map at the top right of the figure and the scale bar on
+the map at its bottom left, and with both scales the arrow is on the
+areas and the scale bar on the locations. Their size is a fraction of
+the shorter side of the map, so that they keep their proportions
+whatever its shape and size, except that the arrow is at least 0.8 cm
+high, to stay legible on small maps. With `axes = TRUE`, three or four
+longitudes and latitudes are labelled where the range of the map allows,
+and with several maps only on the outer ones, the latitudes on the left
+and the longitudes at the bottom. Labels too close together at the size
+the figure is drawn are left out, and a larger figure shows them.
 
 ## Examples
 

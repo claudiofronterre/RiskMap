@@ -195,6 +195,10 @@ in the source repository.
   long computations show their progress
   ([`?riskmap_progress`](https://claudiofronterre.github.io/RiskMap/reference/riskmap_progress.md)),
   and `options(RiskMap.messages = FALSE)` silences the messages.
+- [`plot_prediction()`](https://claudiofronterre.github.io/RiskMap/reference/plot_prediction.md)
+  can add one north arrow and one scale bar to a figure, sized to the
+  map and placed in its emptiest corners or in a corner given, and
+  longitude and latitude axes on the outer maps with `axes = TRUE`.
 - Packages that only some functions need, such as ggspatial for north
   arrows and scale bars, and jsonlite for
   [`get_worldpop()`](https://claudiofronterre.github.io/RiskMap/reference/get_worldpop.md),
