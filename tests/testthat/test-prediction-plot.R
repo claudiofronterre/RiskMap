@@ -507,6 +507,236 @@ test_that("a north arrow and a scale bar ask for ggspatial, and only they do", {
   expect_length(decorated$layers, length(plain$layers) + 2L)
 })
 
+test_that("a figure has one north arrow and one scale bar (#415)", {
+  skip_if_not_installed("ggspatial")
+  prediction <- predict(
+    gaussian_model, prediction_data, boundaries = st_sf(geometry = squares),
+    aggregate = "mean", summaries = c("mean", "sd", "exceedance"),
+    thresholds = c(0, 1), seed = 1, messages = FALSE
+  )
+  # The panels of the layers of a geom, 1 for the locations and 2 for the areas
+  panels <- function(map, geom) {
+    built <- ggplot2::ggplot_build(map)
+    is_geom <- vapply(map$layers, function(layer) inherits(layer$geom, geom),
+                      logical(1))
+    unlist(lapply(built$data[is_geom], function(data) {
+      as.integer(as.character(data$PANEL))
+    }))
+  }
+  both <- plot(prediction, spatial_scale = "both", north_arrow = TRUE,
+               scale_bar = TRUE)
+  expect_identical(panels(both, "GeomNorthArrow"), 2L)
+  expect_identical(panels(both, "GeomScaleBar"), 1L)
+
+  # Of several maps, the arrow is on the map at the top right of the figure
+  # and the scale bar on the map at its bottom left.
+  counts <- function(figure, geom) {
+    vapply(seq_len(length(figure)), function(index) {
+      length(panels(figure[[index]], geom))
+    }, integer(1))
+  }
+  decorated <- function(...) {
+    plot(prediction, spatial_scale = "location", north_arrow = TRUE,
+         scale_bar = TRUE, ...)
+  }
+  four <- decorated(summaries = c("mean", "sd", "exceedance"),
+                    thresholds = c(0, 1))
+  expect_identical(counts(four, "GeomNorthArrow"), c(0L, 1L, 0L, 0L))
+  expect_identical(counts(four, "GeomScaleBar"), c(0L, 0L, 1L, 0L))
+  three <- decorated(summaries = c("mean", "sd", "exceedance"),
+                     thresholds = 0)
+  expect_identical(counts(three, "GeomNorthArrow"), c(0L, 1L, 0L))
+  expect_identical(counts(three, "GeomScaleBar"), c(0L, 0L, 1L))
+  one_column <- plot(prediction, summaries = c("mean", "sd"),
+                     spatial_scale = "both", north_arrow = TRUE,
+                     scale_bar = TRUE)
+  expect_identical(counts(one_column, "GeomNorthArrow"), c(1L, 0L))
+  expect_identical(counts(one_column, "GeomScaleBar"), c(0L, 1L))
+})
+
+test_that("the arrow and the scale bar go in the emptiest corners, or where asked (#415)", {
+  # An L-shaped map covers every corner but the top right.
+  l_shape <- st_union(st_sfc(st_polygon(list(rbind(
+    c(0, 0), c(10, 0), c(10, 4), c(4, 4), c(4, 10), c(0, 10), c(0, 0)
+  ))), crs = 32631))
+  expect_identical(emptiest_map_corner(l_shape, 1.5, 1.5, "tr"), "tr")
+  expect_identical(emptiest_map_corner(l_shape, 1.5, 1.5, "bl"), "tr")
+  # The preferred corner wins a tie, here among three covered corners.
+  expect_identical(emptiest_map_corner(l_shape, 1.5, 1.5, "bl", taken = "tr"),
+                   "bl")
+  # Two corners have room for the box, and only the top left has room around
+  # it. The preferred corner wins unless that room is asked for.
+  notched <- st_sfc(st_polygon(list(rbind(
+    c(0, 0), c(10, 0), c(10, 8), c(8, 8), c(8, 10), c(4, 10), c(4, 6), c(0, 6),
+    c(0, 0)
+  ))), crs = 32631)
+  expect_identical(emptiest_map_corner(notched, 1.5, 1.5, "tr"), "tr")
+  expect_identical(emptiest_map_corner(notched, 1.5, 1.5, "tr", room = 2),
+                   "tl")
+
+  skip_if_not_installed("ggspatial")
+  prediction <- predict(gaussian_model, prediction_data, seed = 1,
+                        messages = FALSE)
+  location <- function(map, geom) {
+    layer <- Filter(function(layer) inherits(layer$geom, geom), map$layers)
+    layer[[1L]]$aes_params$location
+  }
+  asked <- plot(prediction, north_arrow = "bl", scale_bar = "tr")
+  expect_identical(location(asked, "GeomNorthArrow"), "bl")
+  expect_identical(location(asked, "GeomScaleBar"), "tr")
+  expect_input_error(plot(prediction, north_arrow = "top"), "north_arrow")
+  expect_input_error(plot(prediction, scale_bar = NA), "scale_bar")
+
+  # Predictions that fill the upper-right half of a square cover its top-right
+  # corner, so the arrow goes to the empty bottom left, and the bar to another
+  # corner. A corner given to the bar is not used by the arrow.
+  cells <- expand.grid(x = seq(0, 10, by = 0.25), y = seq(0, 10, by = 0.25))
+  cells <- cells[cells$x + cells$y >= 10, ]
+  upper <- function(crs, scale = 1, shift = c(0, 0)) {
+    points <- st_as_sf(data.frame(x = shift[[1L]] + scale * cells$x,
+                                  y = shift[[2L]] + scale * cells$y,
+                                  response_mean = cells$x / 10),
+                       coords = c("x", "y"), crs = crs)
+    structure(list(predictions = points, boundaries = NULL,
+                   boundary_summary = NULL),
+              class = "RiskMap_prediction")
+  }
+  half <- upper(32631)
+  automatic <- plot(half, north_arrow = TRUE, scale_bar = TRUE)
+  expect_identical(location(automatic, "GeomNorthArrow"), "bl")
+  expect_true(location(automatic, "GeomScaleBar") %in% c("tl", "br"))
+  given <- plot(half, north_arrow = TRUE, scale_bar = "bl")
+  expect_false(identical(location(given, "GeomNorthArrow"), "bl"))
+  # The same in longitude and latitude, without s2, lwgeom or messages.
+  degrees <- upper(4326, scale = 0.03, shift = c(34.6, -0.6))
+  expect_no_message(longlat <- plot(degrees, north_arrow = TRUE,
+                                    scale_bar = TRUE))
+  expect_identical(location(longlat, "GeomNorthArrow"), "bl")
+})
+
+test_that("the north arrow has a least size on small maps (#415)", {
+  skip_if_not_installed("ggspatial")
+  prediction <- predict(gaussian_model, prediction_data, seed = 1,
+                        messages = FALSE)
+  map <- plot(prediction, north_arrow = TRUE)
+  arrow <- Filter(function(layer) inherits(layer$geom, "GeomNorthArrow"),
+                  map$layers)[[1L]]
+  # The height in cm on a square panel of the given side
+  height <- function(side) {
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    grid::pushViewport(grid::viewport(width = grid::unit(side, "cm"),
+                                      height = grid::unit(side, "cm")))
+    grid::convertHeight(arrow$geom_params$height, "cm", valueOnly = TRUE)
+  }
+  expect_equal(height(3), 0.8)
+  expect_equal(height(12), 1.2)
+})
+
+test_that("axes label a few longitudes and latitudes, on the outer maps (#415)", {
+  prediction <- predict(gaussian_model, prediction_data, seed = 1,
+                        summaries = c("mean", "sd", "exceedance"),
+                        thresholds = 0, messages = FALSE)
+  expect_s3_class(plot(prediction)$theme$axis.text, "element_blank")
+  labelled <- plot(prediction, axes = TRUE)
+  graticule <- ggplot2::ggplot_build(labelled)$layout$panel_params[[1L]]$graticule
+  for (type in c("E", "N")) {
+    labels <- unique(graticule$degree_label[graticule$type == type])
+    expect_gte(length(labels), 1L)
+    expect_lte(length(labels), 4L)
+  }
+  expect_s3_class(labelled$theme$axis.text, "element_text")
+  expect_s3_class(labelled$theme$axis.line.x, "element_line")
+  expect_identical(labelled$theme$axis.text.y$hjust, 1)
+  # Two maps side by side: latitudes on the left map only, and longitudes on
+  # both, since neither has a map below it.
+  figure <- plot(prediction, summaries = c("mean", "sd"), axes = TRUE)
+  expect_s3_class(figure[[2L]]$theme$axis.text.y, "element_blank")
+  expect_s3_class(figure[[1L]]$theme$axis.text.x, "element_text")
+  expect_s3_class(figure[[2L]]$theme$axis.text.x, "element_text")
+  # Three maps: the first has a map below it, so no longitudes, and the
+  # second has none below it.
+  three <- plot(prediction, summaries = c("mean", "sd", "exceedance"),
+                axes = TRUE)
+  expect_s3_class(three[[1L]]$theme$axis.text.x, "element_blank")
+  expect_s3_class(three[[1L]]$theme$axis.line.x, "element_blank")
+  expect_s3_class(three[[2L]]$theme$axis.text.x, "element_text")
+  expect_s3_class(three[[3L]]$theme$axis.text.x, "element_text")
+  expect_s3_class(three[[3L]]$theme$axis.text.y, "element_text")
+  expect_s3_class(three[[2L]]$theme$axis.text.y, "element_blank")
+  expect_input_error(plot(prediction, axes = "yes"), "axes")
+})
+
+test_that("the axes have two to four longitudes, also across the antimeridian", {
+  panel <- function(longitudes, latitudes) {
+    list(list(data = st_sf(geometry = st_sfc(
+      lapply(seq_along(longitudes), function(i) {
+        st_point(c(longitudes[[i]], latitudes[[i]]))
+      }), crs = 4326))))
+  }
+  # North Carolina, where pretty(n = 3) leaves a single longitude
+  carolina <- prediction_graticule_breaks(panel(c(-84.3, -75.5), c(34, 36.5)))
+  expect_gte(length(carolina$x), 2L)
+  expect_lte(length(carolina$x), 4L)
+  expect_true(all(carolina$x >= -84.3 & carolina$x <= -75.5))
+  # Fiji, across 180 degrees
+  fiji <- prediction_graticule_breaks(panel(c(177, -178), c(-18, -16)))
+  expect_gte(length(fiji$x), 2L)
+  expect_true(all(abs(fiji$x) >= 177))
+  expect_true(all(fiji$x >= -180 & fiji$x <= 180))
+})
+
+test_that("longitudes without room are left out when the map is drawn (#415)", {
+  # The number of longitudes drawn on a PDF of the given width, each with its
+  # side as a string of its own
+  drawn <- function(map, width) {
+    file <- withr::local_tempfile(fileext = ".pdf")
+    grDevices::pdf(file, width = width, height = 3, compress = FALSE)
+    print(map)
+    grDevices::dev.off()
+    sum(grepl("\\([EW]\\) Tj", readLines(file, warn = FALSE),
+              useBytes = TRUE))
+  }
+  points <- st_sf(
+    response_mean = c(0.1, 0.2, 0.3, 0.4),
+    geometry = st_sfc(st_point(c(-11.4, 4.4)), st_point(c(-7.4, 4.4)),
+                      st_point(c(-11.4, 8.5)), st_point(c(-7.4, 8.5)),
+                      crs = 4326)
+  )
+  prediction <- structure(
+    list(predictions = points, boundaries = NULL, boundary_summary = NULL,
+         family = "binomial", summaries = "mean"),
+    class = "RiskMap_prediction"
+  )
+  map <- plot(prediction, axes = TRUE)
+  expect_identical(drawn(map, 5), 4L)
+  narrow <- drawn(map, 1.4)
+  expect_gte(narrow, 2L)
+  expect_lt(narrow, 4L)
+
+  # The labels read as those of sf, whatever the `digits` option.
+  withr::local_options(digits = 3)
+  plain <- function(labels) {
+    gsub("scriptscriptstyle\\(\" \"\\)| |\\*|\"", "", labels)
+  }
+  box <- st_bbox(c(xmin = -180, ymin = -10, xmax = 180, ymax = 10), crs = 4326)
+  written <- function(values) {
+    plain(vapply(longitude_labels(values), deparse1, character(1)))
+  }
+  for (values in list(c(-10, 0, 9.5), c(34.05, 34.1, 34.15))) {
+    graticule <- st_graticule(box, lon = values, lat = 0)
+    expect_identical(written(values),
+                     plain(graticule$degree_label[graticule$type == "E"]))
+  }
+  expect_identical(written(c(-180, 178, 180)),
+                   c("180degree", "178degreeE", "180degree"))
+
+  # A single location may have no round longitude to label.
+  prediction$predictions <- points[1L, ]
+  expect_no_error(ggplot2::ggplotGrob(plot(prediction, axes = TRUE)))
+  expect_length(longitude_labels(numeric()), 0L)
+})
+
 test_that("a threshold is found whatever the rounding of its last bits", {
   thresholds <- seq(0.1, 0.5, 0.1)
   expect_false(0.3 %in% thresholds)

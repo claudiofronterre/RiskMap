@@ -17,6 +17,7 @@ plot_prediction(
   breaks = NULL,
   north_arrow = FALSE,
   scale_bar = FALSE,
+  axes = FALSE,
   ...
 )
 
@@ -74,11 +75,18 @@ always use limits from 0 to 1.}
 supplied, values are shown in classes, for example programme thresholds
 such as \code{c(0, 0.05, 0.1, 0.2, 1)}.}
 
-\item{north_arrow}{Logical. Add a north arrow, which needs the
-ggspatial package. Defaults to \code{FALSE}.}
+\item{north_arrow}{\code{TRUE} to add a north arrow, which needs the ggspatial
+package, or the corner of the map to put it in, \code{"tr"}, \code{"tl"}, \code{"br"}
+or \code{"bl"}. With \code{TRUE} it goes in the top-right corner, unless the map
+leaves more room in another. Defaults to \code{FALSE}.}
 
-\item{scale_bar}{Logical. Add a scale bar, which needs the ggspatial
-package. Defaults to \code{FALSE}.}
+\item{scale_bar}{\code{TRUE} to add a scale bar, which needs the ggspatial
+package, or the corner of the map to put it in, as for \code{north_arrow}.
+With \code{TRUE} it goes in the bottom-left corner, unless the map covers
+more of that corner than of another. Defaults to \code{FALSE}.}
+
+\item{axes}{Logical. Label the axes with longitude and latitude, with
+ticks and axis lines. Defaults to \code{FALSE}.}
 
 \item{...}{For \code{plot()}, the arguments of \code{plot_prediction()}. For
 \code{plot_prediction()}, arguments passed to the ggplot2 fill scale, for
@@ -113,6 +121,18 @@ the same scale as the locations (\code{"mean"}, \code{"median"}, \code{"min"} or
 
 Outlines of the \code{boundaries} supplied to \code{\link[=predict.RiskMap]{predict.RiskMap()}} are drawn
 automatically on location-level maps.
+
+A figure has one north arrow and one scale bar. With several maps, the
+arrow is on the map at the top right of the figure and the scale bar on
+the map at its bottom left, and with both scales the arrow is on the areas
+and the scale bar on the locations. Their size is a fraction of the
+shorter side of the map, so that they keep their proportions whatever its
+shape and size, except that the arrow is at least 0.8 cm high, to stay
+legible on small maps. With \code{axes = TRUE}, three or four longitudes and
+latitudes are labelled where the range of the map allows, and with several
+maps only on the outer ones, the latitudes on the left and the longitudes
+at the bottom. Labels too close together at the size the figure is drawn
+are left out, and a larger figure shows them.
 }
 \examples{
 data(italy_sim)
