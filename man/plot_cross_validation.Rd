@@ -12,6 +12,7 @@ plot_cross_validation(
   score = c("CRPS", "SCRPS"),
   reference = NULL,
   model = NULL,
+  groups = NULL,
   bins = 10,
   colour = "#00857F",
   ...
@@ -35,6 +36,10 @@ or a map of a \code{"score"}.}
 mapped as differences from its scores.}
 
 \item{model}{Names of the models to include, all of them by default.}
+
+\item{groups}{For the calibration, an optional vector with the group of each
+row of the data the models are fitted to, such as a region. Each model
+then has a panel for each group. A factor gives the order of the groups.}
 
 \item{bins}{The number of bins of a histogram, 5, 10 (the default) or 20.}
 
@@ -90,6 +95,22 @@ says that it is not a check of calibration for binary outcomes. Compare these
 models by their scores.
 }
 
+\section{Calibration by groups}{
+The curve and the histogram summarise all the test observations together. A
+model can be too certain in one place and not certain enough in another, and
+still look calibrated. With \code{groups}, each group has a panel with the curve
+or the histogram of its observations, and with its own area, limit and band.
+The title gives the number of observations in brackets. Observations without
+a group are left out, and a group without test observations has no panel.
+
+Choose a few groups, before looking at their calibration, that matter for
+how the predictions are used, such as regions or urban and rural areas. Don't
+make them from the outcome. Observations chosen because they are low, for
+example, have low PIT values even under a correct model. Each group of a
+correct model is above its limit with a probability of 5\%, so with many
+groups some are above it by chance, and the band of a small group is wide.
+}
+
 \section{Scores}{
 A location in several test sets, or with several observations, shows the
 mean of its scores. The panels of the models share one colour scale, on
@@ -121,6 +142,10 @@ result <- assess_prediction(models, test_sets, seed = 1, messages = FALSE)
 # area of a correct model is below the number given with a probability of 95\%.
 plot_cross_validation(result)
 plot_cross_validation(result, style = "histogram")
+# The calibration in the north and in the south of the data
+northing <- sf::st_coordinates(example_data)[, 2]
+half <- ifelse(northing > median(northing), "North", "South")
+plot_cross_validation(result, model = "covariate", groups = half)
 # Where the model with the covariate predicts better or worse
 plot_cross_validation(result, type = "score", reference = "intercept")
 }

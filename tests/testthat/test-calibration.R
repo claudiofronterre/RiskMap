@@ -379,10 +379,36 @@ test_that("counts have the PIT of counts from their predictive distributions", {
                         uniforms[j, ] <= upper[j, ] + 1e-12), label = name)
     }
     if (name == "bernoulli") expect_true(all(upper[lower > 0] == 1))
+    # The result keeps them, for the calibration of groups of observations.
+    expect_identical(simulated_pit_ends(out$pit),
+                     list(lower = lower, upper = upper), label = name)
+    expect_identical(simulated_pit_ends(out$pit, c(6, 2)),
+                     list(lower = lower[c(6, 2), ], upper = upper[c(6, 2), ]),
+                     label = name)
     curves <- pit_curves(t(lower), t(upper), area_levels())
     expect_equal(out$curves, curves[, seq(1, 1001, by = 10)], label = name)
     expect_true(all(is.finite(out$areas) & out$areas > 0), label = name)
   }
+})
+
+test_that("the simulated values are in the order of the test observations", {
+  reference <- function(sets) {
+    inputs <- reference_inputs(gaussian_model, sets)
+    calibration_reference(gaussian_model, inputs$test_sets, inputs$predictive,
+                          30L, c(2L, 1L), n_candidates = 8L)$pit
+  }
+  first <- simulated_pit_ends(reference(list(c(1, 4, 6), c(9, 7))))$lower
+  second <- simulated_pit_ends(reference(list(c(9, 7), c(6, 1, 4))))$lower
+  expect_equal(first[4:5, ], second[1:2, ])
+  expect_equal(first[c(3, 1, 2), ], second[3:5, ])
+  # A test set without scores has none.
+  inputs <- reference_inputs(gaussian_model, list(c(1, 4, 6), c(9, 7)))
+  inputs$predictive[1L] <- list(NULL)
+  second_only <- calibration_reference(
+    gaussian_model, inputs$test_sets, inputs$predictive, 30L, c(2L, 1L),
+    n_candidates = 8L
+  )$pit
+  expect_equal(second_only$lower, first[4:5, ])
 })
 
 test_that("counts drawn at known parameters have a calibrated reference", {

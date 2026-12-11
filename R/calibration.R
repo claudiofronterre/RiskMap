@@ -29,13 +29,14 @@ area_levels <- function() seq(0, 1, length.out = 1001L)
 ##' @param reference The `curves` and `areas` from `calibration_reference()`.
 ##' @return A list with the `area` between the curve and the identity line, its
 ##'   `expected` value and its 95% `limit` for a correct model, the `curve` with
-##'   its 95% joint band at `calibration_levels()` and the `simulated` curves, a
-##'   row for each simulation. `NULL` values when nothing was scored.
+##'   its 95% joint band at `calibration_levels()`, the `simulated` curves, a
+##'   row for each simulation, and the `simulated_pit` of the observations, as in
+##'   `reference`. `NULL` values when nothing was scored.
 ##' @noRd
 assess_calibration <- function(pit_lower, pit_upper, reference) {
   if (!length(pit_lower)) {
     return(list(area = NA_real_, expected = NA_real_, limit = NA_real_,
-                curve = NULL, simulated = NULL))
+                curve = NULL, simulated = NULL, simulated_pit = NULL))
   }
   curve <- pit_curves(t(pit_lower), t(pit_upper), area_levels())
   stored <- curve[, seq(1L, ncol(curve), by = 10L)]
@@ -44,7 +45,7 @@ assess_calibration <- function(pit_lower, pit_upper, reference) {
        expected = mean(reference$areas), limit = simulated_limit(reference$areas),
        curve = data.frame(u = calibration_levels(), curve = stored,
                           lower = band$lower, upper = band$upper),
-       simulated = reference$curves)
+       simulated = reference$curves, simulated_pit = reference$pit)
 }
 
 ##' Calibration curves of a correct model
@@ -80,7 +81,8 @@ assess_calibration <- function(pit_lower, pit_upper, reference) {
 ##' @param n_candidates The number of candidate points of the covariance
 ##'   parameters, the estimates among them.
 ##' @return A list with the `curves` at `calibration_levels()`, a matrix with a
-##'   curve in each row, and their `areas`.
+##'   curve in each row, their `areas`, and the `pit` of the observations of the
+##'   simulated datasets, for `simulated_pit_ends()`.
 ##' @noRd
 calibration_reference <- function(fit, test_sets, predictive, n_curves, seeds,
                                   refit = FALSE, n_candidates = 200L) {
@@ -97,17 +99,69 @@ calibration_reference <- function(fit, test_sets, predictive, n_curves, seeds,
   })
   # A test observation in each row and a simulated dataset in each column.
   uniforms <- candidate_errors(working, sets, n_curves, n_candidates, refit)
-  lower <- upper <- uniforms
-  if (family_traits(fit$family)$discrete) {
+  pit <- if (family_traits(fit$family)$discrete) {
     distributions <- unlist(lapply(predictive[scored], `[[`, "distributions"),
                             recursive = FALSE)
-    for (j in seq_along(distributions)) {
-      counts <- count_quantile(distributions[[j]], uniforms[j, ])
-      lower[j, ] <- count_distribution_at(distributions[[j]], counts - 1)
-      upper[j, ] <- count_distribution_at(distributions[[j]], counts)
-    }
+    simulated_count_pit(distributions, uniforms)
+  } else {
+    list(lower = uniforms)
   }
-  curves <- pit_curves(t(lower), t(upper), area_levels())
+  c(reference_curves(simulated_pit_ends(pit)), list(pit = pit))
+}
+
+##' The PIT of the counts of simulated datasets, in a compact form
+##'
+##' An observation has the same few counts in many of the simulated datasets, so
+##' the ends of the PIT are kept once for each of its counts. It takes about a
+##' quarter of the memory of the two matrices of ends.
+##' @param distributions The predictive distribution of each observation.
+##' @param uniforms A matrix with an observation in each row and a simulated
+##'   dataset in each column.
+##' @return A list with the ends `lower` and `upper` of the PIT of the counts of
+##'   every observation, one after the other, and `at`, a matrix like `uniforms`
+##'   with the position of each simulated count among them.
+##' @noRd
+simulated_count_pit <- function(distributions, uniforms) {
+  at <- matrix(0L, nrow(uniforms), ncol(uniforms))
+  lower <- upper <- vector("list", length(distributions))
+  n_kept <- 0L
+  for (j in seq_along(distributions)) {
+    counts <- count_quantile(distributions[[j]], uniforms[j, ])
+    distinct <- unique(counts)
+    lower[[j]] <- count_distribution_at(distributions[[j]], distinct - 1)
+    upper[[j]] <- count_distribution_at(distributions[[j]], distinct)
+    at[j, ] <- n_kept + match(counts, distinct)
+    n_kept <- n_kept + length(distinct)
+  }
+  list(lower = unlist(lower), upper = unlist(upper), at = at)
+}
+
+##' The ends of the PIT of the observations of simulated datasets
+##'
+##' @param pit The `pit` of `calibration_reference()`, that of
+##'   `simulated_count_pit()` for counts, or a list with the matrix `lower` for
+##'   Gaussian models, whose PIT is a number.
+##' @param rows The observations wanted, all of them by default.
+##' @return A list with the matrices `lower` and `upper`, with an observation in
+##'   each row and a simulated dataset in each column.
+##' @noRd
+simulated_pit_ends <- function(pit, rows = TRUE) {
+  if (is.null(pit$at)) {
+    ends <- pit$lower[rows, , drop = FALSE]
+    return(list(lower = ends, upper = ends))
+  }
+  at <- pit$at[rows, , drop = FALSE]
+  list(lower = matrix(pit$lower[at], nrow(at)),
+       upper = matrix(pit$upper[at], nrow(at)))
+}
+
+##' The calibration curves of simulated datasets and their areas
+##' @param ends The result of `simulated_pit_ends()`.
+##' @return A list with the `curves` at `calibration_levels()`, a matrix with a
+##'   curve in each row, and their `areas`.
+##' @noRd
+reference_curves <- function(ends) {
+  curves <- pit_curves(t(ends$lower), t(ends$upper), area_levels())
   list(curves = curves[, seq(1L, ncol(curves), by = 10L), drop = FALSE],
        areas = pit_area(curves, area_levels()))
 }
@@ -485,7 +539,49 @@ combine_calibrations <- function(calibrations) {
   list(area = data.frame(model = models, PIT_area = value("area"),
                          PIT_area_expected = value("expected"),
                          PIT_area_limit = value("limit")),
-       curves = curves, simulated = lapply(calibrations, `[[`, "simulated"))
+       curves = curves, simulated = lapply(calibrations, `[[`, "simulated"),
+       simulated_pit = lapply(calibrations, `[[`, "simulated_pit"))
+}
+
+##' The calibration of some models in each group of observations
+##'
+##' Each group has the curve, the area, the band and the limit that
+##' `assess_prediction()` gives to all the observations, from the simulated
+##' values of its own.
+##' @param x The result of `assess_prediction()`.
+##' @param models The names of the models.
+##' @param groups The group of each row of the data, a factor
+##'   (`read_calibration_groups()`).
+##' @return A list like the `calibration` of `x`, with a number for each model
+##'   and group instead of the name of a model, and the data frame `panels`, with
+##'   the `model`, the `group`, the number of observations, `n`, and whether the
+##'   outcomes are `binary`, of each. A model of counts can have a group of
+##'   individuals.
+##' @noRd
+group_calibration <- function(x, models, groups) {
+  panels <- expand.grid(group = levels(groups), model = models,
+                        stringsAsFactors = FALSE)
+  panels$n <- 0L
+  panels$binary <- FALSE
+  families <- x$family
+  if (is.null(names(families))) names(families) <- x$calibration$area$model
+  calibrations <- vector("list", nrow(panels))
+  for (name in models) {
+    scores <- x$scores[x$scores$model == name & !is.na(x$scores$pit_lower), ]
+    for (k in which(panels$model == name)) {
+      rows <- which(groups[scores$row] == panels$group[k])
+      panels$n[k] <- length(unique(scores$row[rows]))
+      panels$binary[k] <- binary_scored(scores[rows, ], families[[name]])
+      reference <- if (length(rows)) reference_curves(
+        simulated_pit_ends(x$calibration$simulated_pit[[name]], rows)
+      )
+      calibrations[[k]] <- assess_calibration(
+        scores$pit_lower[rows], scores$pit_upper[rows], reference
+      )
+    }
+  }
+  names(calibrations) <- as.character(seq_along(calibrations))
+  c(combine_calibrations(calibrations), list(panels = panels))
 }
 
 ##' The heights of the histogram of the PIT, with the band of a correct model
