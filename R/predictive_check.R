@@ -832,13 +832,13 @@ distribution_values <- function(values, n_values = 200L) {
 ##'
 ##' The printed summary also says what [plot_predictive_check()] draws when there
 ##' are no statistics that are numbers, why there is no variogram when one was
-##' asked for and couldn't be calculated, and, for binomial models, whether the
-##' prevalences are those of observations or of locations. It doesn't say whether
-##' the observed distribution and variogram are inside their joint envelopes,
-##' which depends on how wide the envelopes are. [plot_predictive_check()] draws
-##' the envelopes, with the observed curve in another colour where it is outside
-##' them, and the `outside` columns of the result of [assess_fit()] record where
-##' it is.
+##' asked for and couldn't be calculated, and, for a binomial model whose
+##' denominators are all 1, that the prevalences are those of the locations. It
+##' doesn't say whether the observed distribution and variogram are inside their
+##' joint envelopes, which depends on how wide the envelopes are.
+##' [plot_predictive_check()] draws the envelopes, with the observed curve in
+##' another colour where it is outside them, and the `outside` columns of the
+##' result of [assess_fit()] record where it is.
 ##'
 ##' @seealso [assess_fit()], and [to_table()] for a table to render.
 ##' @method summary RiskMap_predictive_check
@@ -1037,17 +1037,16 @@ format_check_missing <- function(x) {
                         missing$model, ")", collapse = ", "), "."))
 }
 
-##' Whether the prevalences are those of observations or of locations
+##' That the prevalences are those of locations, when the observations are
+##' individuals
 ##'
 ##' Functions of a dataset see the observations in any case.
 ##' @noRd
 format_check_unit <- function(settings) {
   compared <- length(settings$statistic_labels) || !is.null(settings$distribution)
-  if (settings$quantity != "prevalence" || !compared) return(NULL)
-  paste0("The prevalences are those of the ", settings$unit, "s",
-         if (settings$unit == "location") {
-           ", because every denominator is 1"
-         }, ".")
+  if (settings$unit != "location" || !compared) return(NULL)
+  paste("The prevalences are those of the locations, because every",
+        "denominator is 1.")
 }
 
 ##' Why a variogram that was asked for is missing

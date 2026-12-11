@@ -287,11 +287,11 @@ test_that("binomial observations are added up only if they are individuals", {
   expect_identical(assess_fit(individuals, nsim = 19, seed = 1)$unit, "location")
   expect_identical(checked$unit, "observation")
 
-  # The output says which.
+  # The output says so when the prevalences are those of locations.
   printed <- function(x) {
     gsub("\\s+", " ", paste(capture.output(print(summary(x))), collapse = " "))
   }
-  expect_match(printed(check), "The prevalences are those of the observations.")
+  expect_no_match(printed(check), "prevalences are")
   by_location <- assess_fit(binary_twice, nsim = 19, seed = 1)
   expect_match(printed(by_location), paste("The prevalences are those of the",
                                            "locations, because every denominator"))
@@ -299,8 +299,9 @@ test_that("binomial observations are added up only if they are individuals", {
   expect_no_match(printed(assess_fit(binary_twice, "variogram", nsim = 19,
                                      seed = 1)), "prevalences are")
   # A note on the prevalences doesn't hide that the check has no statistics.
-  curve <- printed(assess_fit(fit, "distribution", nsim = 19, seed = 1))
-  expect_match(curve, "The prevalences are those of the observations.",
+  curve <- printed(assess_fit(binary_twice, "distribution", nsim = 19,
+                              seed = 1))
+  expect_match(curve, "The prevalences are those of the locations",
                fixed = TRUE)
   expect_match(curve, paste("There are no statistics that are numbers, and",
                             "`plot_predictive_check()` draws the distribution."),
