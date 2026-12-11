@@ -88,13 +88,13 @@ observed one, and where there are many of them it can be 1, or near 1, for a
 value that isn't unusual. See <code><a href="assess_fit.html">assess_fit()</a></code>.</p>
 <p>The printed summary also says what <code><a href="plot_predictive_check.html">plot_predictive_check()</a></code> draws when there
 are no statistics that are numbers, why there is no variogram when one was
-asked for and couldn't be calculated, and, for binomial models, whether the
-prevalences are those of observations or of locations. It doesn't say whether
-the observed distribution and variogram are inside their joint envelopes,
-which depends on how wide the envelopes are. <code><a href="plot_predictive_check.html">plot_predictive_check()</a></code> draws
-the envelopes, with the observed curve in another colour where it is outside
-them, and the <code>outside</code> columns of the result of <code><a href="assess_fit.html">assess_fit()</a></code> record where
-it is.</p>
+asked for and couldn't be calculated, and, for a binomial model whose
+denominators are all 1, that the prevalences are those of the locations. It
+doesn't say whether the observed distribution and variogram are inside their
+joint envelopes, which depends on how wide the envelopes are.
+<code><a href="plot_predictive_check.html">plot_predictive_check()</a></code> draws the envelopes, with the observed curve in
+another colour where it is outside them, and the <code>outside</code> columns of the
+result of <code><a href="assess_fit.html">assess_fit()</a></code> record where it is.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
