@@ -389,141 +389,146 @@ set how it is fitted.
 
 data(italy_sim)
 
+# italy_sim has ten rows at each location: take two rows at each of the
+# first 25 locations
+italy_subset <- italy_sim[sort(c(seq(1, 250, by = 10),
+                                 seq(2, 250, by = 10))), ]
+
 # intercept only
 fit <- glgpm(
   formula = y ~ gp(),
-  data = italy_sim[1:100,],
+  data = italy_subset,
   family = "gaussian",
   messages = FALSE
 )
 
 summary(fit)
 #> ── Linear geostatistical model ─────────────────────────────────────────────────
-#> glgpm(formula = y ~ gp(), data = italy_sim[1:100, ], family = "gaussian",
+#> glgpm(formula = y ~ gp(), data = italy_subset, family = "gaussian",
 #>     messages = FALSE)
 #> The identity link.
 #> The limits are those of 95% confidence intervals.
 #> 
 #> Regression coefficients
-#>             Estimate Lower limit Upper limit   StdErr z.value   p.value    
-#> (Intercept)  9.32340     7.70078    10.94603  0.82788  11.262 < 2.2e-16 ***
+#>             Estimate Lower limit Upper limit  StdErr z.value   p.value    
+#> (Intercept)  8.78764     7.88047     9.69481 0.46285  18.986 < 2.2e-16 ***
 #> ---
 #> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
 #> 
 #> Measurement error
 #>                        Estimate Lower limit Upper limit
-#> Measurement error var.  0.17859     0.13335      0.2392
+#> Measurement error var.  0.20304     0.11671      0.3532
 #> 
 #> Spatial Gaussian process, Matern correlation with kappa = 0.5
 #>                          Estimate Lower limit Upper limit
-#> Spatial process var.       4.8494      1.8196      12.924
-#> Spatial corr. scale (km)  39.0150      2.7773     548.084
+#> Spatial process var.       4.2798      2.3977      7.6393
+#> Spatial corr. scale (km)  18.7119      4.7583     73.5834
 #> Variance of the nugget effect fixed at 0
 #> 
-#> Log-likelihood   8.618636
-#> AIC             -9.237272
+#> Log-likelihood  -31.68213
+#> AIC              71.36426
 
 # add a covariate
 fit <- update(fit, . ~ . + pop_dens)
 
 summary(fit)
 #> ── Linear geostatistical model ─────────────────────────────────────────────────
-#> glgpm(formula = y ~ gp() + pop_dens, data = italy_sim[1:100,
-#>     ], family = "gaussian", messages = FALSE)
+#> glgpm(formula = y ~ gp() + pop_dens, data = italy_subset, family = "gaussian",
+#>     messages = FALSE)
 #> The identity link.
 #> The limits are those of 95% confidence intervals.
 #> 
 #> Regression coefficients
 #>               Estimate Lower limit Upper limit     StdErr z.value   p.value    
-#> (Intercept) 7.70187620  6.37937916  9.02437323 0.67475578 11.4143 < 2.2e-16 ***
-#> pop_dens    0.00046825  0.00023917  0.00069733 0.00011688  4.0063 6.168e-05 ***
+#> (Intercept) 7.54421430  6.56554079  8.52288780 0.49933239 15.1086 < 2.2e-16 ***
+#> pop_dens    0.00051660  0.00028225  0.00075096 0.00011957  4.3204 1.557e-05 ***
 #> ---
 #> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
 #> 
 #> Measurement error
 #>                        Estimate Lower limit Upper limit
-#> Measurement error var.  0.17853     0.13331      0.2391
+#> Measurement error var.  0.20396     0.11696      0.3556
 #> 
 #> Spatial Gaussian process, Matern correlation with kappa = 0.5
 #>                          Estimate Lower limit Upper limit
-#> Spatial process var.      1.77451     0.59997      5.2484
-#> Spatial corr. scale (km) 75.04610     9.01027    625.0556
+#> Spatial process var.       2.5492      1.3920      4.6682
+#> Spatial corr. scale (km)  28.5593      8.5290     95.6307
 #> Variance of the nugget effect fixed at 0
 #> 
-#> Log-likelihood   14.34117
-#> AIC             -18.68233
+#> Log-likelihood  -24.90356
+#> AIC              59.80712
 
 # add a random effect
 fit <- glgpm(
   formula = y ~ gp() + re(province),
-  data = italy_sim[1:100,],
+  data = italy_subset,
   family = "gaussian",
   messages = FALSE
 )
 
 summary(fit)
 #> ── Linear geostatistical model ─────────────────────────────────────────────────
-#> glgpm(formula = y ~ gp() + re(province), data = italy_sim[1:100,
-#>     ], family = "gaussian", messages = FALSE)
+#> glgpm(formula = y ~ gp() + re(province), data = italy_subset,
+#>     family = "gaussian", messages = FALSE)
 #> The identity link.
 #> The limits are those of 95% confidence intervals.
 #> 
 #> Regression coefficients
-#>             Estimate Lower limit Upper limit   StdErr z.value   p.value    
-#> (Intercept)  9.34077     7.92351    10.75804  0.72311  12.918 < 2.2e-16 ***
+#>             Estimate Lower limit Upper limit  StdErr z.value   p.value    
+#> (Intercept)  8.70689     7.79197     9.62181 0.46681  18.652 < 2.2e-16 ***
 #> ---
 #> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
 #> 
 #> Measurement error
 #>                        Estimate Lower limit Upper limit
-#> Measurement error var.  0.17859     0.13335      0.2392
+#> Measurement error var.  0.20285     0.11666      0.3527
 #> 
 #> Spatial Gaussian process, Matern correlation with kappa = 0.5
-#>                          Estimate Lower limit Upper limit
-#> Spatial process var.     0.438837    0.022556      8.5376
-#> Spatial corr. scale (km) 1.054947    0.000000         Inf
+#>                           Estimate Lower limit Upper limit
+#> Spatial process var.      1.905918    0.053293      68.162
+#> Spatial corr. scale (km) 20.360111    2.674380     155.002
 #> Variance of the nugget effect fixed at 0
 #> 
 #> Unstructured random effects
 #>                             Estimate Lower limit Upper limit
-#> province (random eff. var.)   4.2742      1.4733        12.4
+#> province (random eff. var.)  2.37087     0.10222      54.991
 #> 
-#> Log-likelihood   9.082286
-#> AIC             -8.164572
+#> Log-likelihood  -31.62095
+#> AIC              73.24191
 
 # estimate the nugget
 fit <- glgpm(
   formula = y ~ gp(nugget = TRUE),
-  data = italy_sim[1:100,],
+  data = italy_subset,
   family = "gaussian",
   messages = FALSE
 )
 
 summary(fit)
 #> ── Linear geostatistical model ─────────────────────────────────────────────────
-#> glgpm(formula = y ~ gp(nugget = TRUE), data = italy_sim[1:100,
-#>     ], family = "gaussian", messages = FALSE)
+#> glgpm(formula = y ~ gp(nugget = TRUE), data = italy_subset, family = "gaussian",
+#>     messages = FALSE)
 #> The identity link.
 #> The limits are those of 95% confidence intervals.
 #> 
 #> Regression coefficients
-#>             Estimate Lower limit Upper limit   StdErr z.value   p.value    
-#> (Intercept)  9.32340     7.70078    10.94603  0.82788  11.262 < 2.2e-16 ***
+#>             Estimate Lower limit Upper limit  StdErr z.value   p.value    
+#> (Intercept)  8.78764     7.88047     9.69481 0.46285  18.986 < 2.2e-16 ***
 #> ---
 #> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
 #> 
 #> Measurement error
 #>                        Estimate Lower limit Upper limit
-#> Measurement error var.  0.17859     0.13335      0.2392
+#> Measurement error var.  0.20304     0.11671      0.3532
 #> 
 #> Spatial Gaussian process, Matern correlation with kappa = 0.5
 #>                            Estimate Lower limit Upper limit
-#> Spatial process var.     4.8494e+00  1.8196e+00      12.924
-#> Spatial corr. scale (km) 3.9015e+01  2.7773e+00     548.085
-#> Variance of the nugget   4.2815e-07  0.0000e+00         Inf
+#> Spatial process var.     4.2798e+00  2.3977e+00      7.6393
+#> Spatial corr. scale (km) 1.8712e+01  4.7583e+00     73.5834
+#> Variance of the nugget   2.7070e-09  0.0000e+00         Inf
 #> 
-#> Log-likelihood   8.618636
-#> AIC             -7.237272
+#> Log-likelihood  -31.68213
+#> AIC              73.36426
 
 # binomial model
 data(loaloa)
@@ -562,7 +567,7 @@ summary(fit)
 #> Spatial Gaussian process, Matern correlation with kappa = 0.5
 #>                          Estimate Lower limit Upper limit
 #> Spatial process var.       2.1220      0.9347      4.8173
-#> Spatial corr. scale (km) 102.1364     34.7202    300.4544
+#> Spatial corr. scale (km) 102.1364     34.7203    300.4540
 #> Variance of the nugget effect fixed at 0
 #> 
 #> Log-likelihood  -2018.33

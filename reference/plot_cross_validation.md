@@ -142,7 +142,10 @@ for the test sets.
 
 ``` r
 data(italy_sim)
-example_data <- italy_sim[1:100, ]
+# italy_sim has ten rows at each location: take two rows at each of the
+# first 25 locations
+example_data <- italy_sim[sort(c(seq(1, 250, by = 10),
+                                 seq(2, 250, by = 10))), ]
 models <- list(
   intercept = glgpm(y ~ gp(), data = example_data, family = "gaussian",
                     messages = FALSE),

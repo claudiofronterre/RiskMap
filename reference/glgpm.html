@@ -350,141 +350,146 @@ parameters of a model before it is fitted, and <code><a href="set_control_mcml.h
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">italy_sim</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># italy_sim has ten rows at each location: take two rows at each of the</span></span></span>
+<span class="r-in"><span><span class="co"># first 25 locations</span></span></span>
+<span class="r-in"><span><span class="va">italy_subset</span> <span class="op">&lt;-</span> <span class="va">italy_sim</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">250</span>, by <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                                 <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">250</span>, by <span class="op">=</span> <span class="fl">10</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="op">]</span></span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># intercept only</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">glgpm</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  formula <span class="op">=</span> <span class="va">y</span> <span class="op">~</span> <span class="fu"><a href="gp.html">gp</a></span><span class="op">(</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  data <span class="op">=</span> <span class="va">italy_sim</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">100</span>,<span class="op">]</span>,</span></span>
+<span class="r-in"><span>  data <span class="op">=</span> <span class="va">italy_subset</span>,</span></span>
 <span class="r-in"><span>  family <span class="op">=</span> <span class="st">"gaussian"</span>,</span></span>
 <span class="r-in"><span>  messages <span class="op">=</span> <span class="cn">FALSE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ── <span style="font-weight: bold;">Linear geostatistical model</span> ─────────────────────────────────────────────────</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp(), data = italy_sim[1:100, ], family = "gaussian",</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp(), data = italy_subset, family = "gaussian",</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">    messages = FALSE)</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The identity link.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The limits are those of 95% confidence intervals.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Regression coefficients</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             Estimate Lower limit Upper limit   StdErr z.value   p.value    </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)  9.32340     7.70078    10.94603  0.82788  11.262 &lt; 2.2e-16 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             Estimate Lower limit Upper limit  StdErr z.value   p.value    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)  8.78764     7.88047     9.69481 0.46285  18.986 &lt; 2.2e-16 ***</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Measurement error</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                        Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.17859     0.13335      0.2392</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.20304     0.11671      0.3532</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Spatial Gaussian process, Matern correlation with kappa = 0.5</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.       4.8494      1.8196      12.924</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km)  39.0150      2.7773     548.084</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.       4.2798      2.3977      7.6393</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km)  18.7119      4.7583     73.5834</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variance of the nugget effect fixed at 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>   8.618636</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>  -9.237272</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>  -31.68213</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>   71.36426</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># add a covariate</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">.</span> <span class="op">~</span> <span class="va">.</span> <span class="op">+</span> <span class="va">pop_dens</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ── <span style="font-weight: bold;">Linear geostatistical model</span> ─────────────────────────────────────────────────</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp() + pop_dens, data = italy_sim[1:100,</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">    ], family = "gaussian", messages = FALSE)</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp() + pop_dens, data = italy_subset, family = "gaussian",</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">    messages = FALSE)</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The identity link.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The limits are those of 95% confidence intervals.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Regression coefficients</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               Estimate Lower limit Upper limit     StdErr z.value   p.value    </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept) 7.70187620  6.37937916  9.02437323 0.67475578 11.4143 &lt; 2.2e-16 ***</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> pop_dens    0.00046825  0.00023917  0.00069733 0.00011688  4.0063 6.168e-05 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept) 7.54421430  6.56554079  8.52288780 0.49933239 15.1086 &lt; 2.2e-16 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> pop_dens    0.00051660  0.00028225  0.00075096 0.00011957  4.3204 1.557e-05 ***</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Measurement error</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                        Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.17853     0.13331      0.2391</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.20396     0.11696      0.3556</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Spatial Gaussian process, Matern correlation with kappa = 0.5</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.      1.77451     0.59997      5.2484</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km) 75.04610     9.01027    625.0556</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.       2.5492      1.3920      4.6682</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km)  28.5593      8.5290     95.6307</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variance of the nugget effect fixed at 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>   14.34117</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>  -18.68233</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>  -24.90356</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>   59.80712</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># add a random effect</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">glgpm</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  formula <span class="op">=</span> <span class="va">y</span> <span class="op">~</span> <span class="fu"><a href="gp.html">gp</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="re.html">re</a></span><span class="op">(</span><span class="va">province</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  data <span class="op">=</span> <span class="va">italy_sim</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">100</span>,<span class="op">]</span>,</span></span>
+<span class="r-in"><span>  data <span class="op">=</span> <span class="va">italy_subset</span>,</span></span>
 <span class="r-in"><span>  family <span class="op">=</span> <span class="st">"gaussian"</span>,</span></span>
 <span class="r-in"><span>  messages <span class="op">=</span> <span class="cn">FALSE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ── <span style="font-weight: bold;">Linear geostatistical model</span> ─────────────────────────────────────────────────</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp() + re(province), data = italy_sim[1:100,</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">    ], family = "gaussian", messages = FALSE)</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp() + re(province), data = italy_subset,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">    family = "gaussian", messages = FALSE)</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The identity link.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The limits are those of 95% confidence intervals.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Regression coefficients</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             Estimate Lower limit Upper limit   StdErr z.value   p.value    </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)  9.34077     7.92351    10.75804  0.72311  12.918 &lt; 2.2e-16 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             Estimate Lower limit Upper limit  StdErr z.value   p.value    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)  8.70689     7.79197     9.62181 0.46681  18.652 &lt; 2.2e-16 ***</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Measurement error</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                        Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.17859     0.13335      0.2392</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.20285     0.11666      0.3527</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Spatial Gaussian process, Matern correlation with kappa = 0.5</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                          Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.     0.438837    0.022556      8.5376</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km) 1.054947    0.000000         Inf</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                           Estimate Lower limit Upper limit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.      1.905918    0.053293      68.162</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km) 20.360111    2.674380     155.002</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variance of the nugget effect fixed at 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Unstructured random effects</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                             Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> province (random eff. var.)   4.2742      1.4733        12.4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> province (random eff. var.)  2.37087     0.10222      54.991</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>   9.082286</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>  -8.164572</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>  -31.62095</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>   73.24191</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># estimate the nugget</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">glgpm</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  formula <span class="op">=</span> <span class="va">y</span> <span class="op">~</span> <span class="fu"><a href="gp.html">gp</a></span><span class="op">(</span>nugget <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  data <span class="op">=</span> <span class="va">italy_sim</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">100</span>,<span class="op">]</span>,</span></span>
+<span class="r-in"><span>  data <span class="op">=</span> <span class="va">italy_subset</span>,</span></span>
 <span class="r-in"><span>  family <span class="op">=</span> <span class="st">"gaussian"</span>,</span></span>
 <span class="r-in"><span>  messages <span class="op">=</span> <span class="cn">FALSE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ── <span style="font-weight: bold;">Linear geostatistical model</span> ─────────────────────────────────────────────────</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp(nugget = TRUE), data = italy_sim[1:100,</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">    ], family = "gaussian", messages = FALSE)</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">glgpm(formula = y ~ gp(nugget = TRUE), data = italy_subset, family = "gaussian",</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">    messages = FALSE)</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The identity link.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The limits are those of 95% confidence intervals.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Regression coefficients</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             Estimate Lower limit Upper limit   StdErr z.value   p.value    </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)  9.32340     7.70078    10.94603  0.82788  11.262 &lt; 2.2e-16 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             Estimate Lower limit Upper limit  StdErr z.value   p.value    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)  8.78764     7.88047     9.69481 0.46285  18.986 &lt; 2.2e-16 ***</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Measurement error</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                        Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.17859     0.13335      0.2392</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Measurement error var.  0.20304     0.11671      0.3532</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Spatial Gaussian process, Matern correlation with kappa = 0.5</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                            Estimate Lower limit Upper limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.     4.8494e+00  1.8196e+00      12.924</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km) 3.9015e+01  2.7773e+00     548.085</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Variance of the nugget   4.2815e-07  0.0000e+00         Inf</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.     4.2798e+00  2.3977e+00      7.6393</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km) 1.8712e+01  4.7583e+00     73.5834</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Variance of the nugget   2.7070e-09  0.0000e+00         Inf</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>   8.618636</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>  -7.237272</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>  -31.68213</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">AIC           </span>   73.36426</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># binomial model</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">loaloa</span><span class="op">)</span></span></span>
@@ -523,7 +528,7 @@ parameters of a model before it is fitted, and <code><a href="set_control_mcml.h
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Spatial Gaussian process, Matern correlation with kappa = 0.5</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          Estimate Lower limit Upper limit</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Spatial process var.       2.1220      0.9347      4.8173</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km) 102.1364     34.7202    300.4544</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Spatial corr. scale (km) 102.1364     34.7203    300.4540</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variance of the nugget effect fixed at 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #555555;">Log-likelihood</span>  -2018.33</span>

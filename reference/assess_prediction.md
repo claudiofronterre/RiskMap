@@ -316,7 +316,10 @@ says which function answers which question about a model.
 
 ``` r
 data(italy_sim)
-example_data <- italy_sim[1:100, ]
+# italy_sim has ten rows at each location: take two rows at each of the
+# first 25 locations
+example_data <- italy_sim[sort(c(seq(1, 250, by = 10),
+                                 seq(2, 250, by = 10))), ]
 fit <- glgpm(y ~ gp(), data = example_data, family = "gaussian",
              messages = FALSE)
 covariate_fit <- glgpm(y ~ log(pop_dens) + gp(), data = example_data,
@@ -338,30 +341,28 @@ summary(result, reference = "intercept")
 #> ── Cross-validation scores ─────────────────────────────────────────────────────
 #> Parameters are fixed at the estimates from all the data.
 #> 
-#> Scores over 100 test observations
+#> Scores over 50 test observations
 #>      Model   CRPS  CRPS difference  SCRPS SCRPS difference PIT area  Limit
-#>  intercept 1.2588                  1.4610                    0.0669 0.0950
-#>  covariate 0.4087 -0.8501 (0.0694) 0.8992 -0.5618 (0.0380)   0.0199 0.0472
+#>  intercept 1.2613                  1.4650                    0.0393 0.0619
+#>  covariate 0.8348 -0.4265 (0.1073) 1.2566 -0.2084 (0.0562)   0.0429 0.0769
 #> ℹ Lower is better for the CRPS and the SCRPS. The CRPS is in the units of the
 #>   response.
 #> ℹ The PIT area of a correct model is below the limit with a probability of 95%.
 #> ℹ Differences are from intercept, and negative ones are in favour of the other
 #>   model. Their standard errors, in brackets, treat the observations as
 #>   independent.
-plot_cross_validation(result)
-
 
 # Test sets given as rows of the data
-result <- assess_prediction(fit, list(1:50, 51:100), seed = 1)
+result <- assess_prediction(fit, list(1:25, 26:50), seed = 1)
 #> ℹ Parameters are fixed at the estimates from all the data.
 #> ℹ Set `refit = TRUE` to re-estimate them in each training set.
 summary(result)
 #> ── Cross-validation scores ─────────────────────────────────────────────────────
 #> Parameters are fixed at the estimates from all the data.
 #> 
-#> Scores over 100 test observations
+#> Scores over 50 test observations
 #>    Model   CRPS  SCRPS PIT area  Limit
-#>  Model 1 1.2660 1.4532   0.0511 0.0849
+#>  Model 1 1.0393 1.3578   0.0360 0.0577
 #> ℹ Lower is better for the CRPS and the SCRPS. The CRPS is in the units of the
 #>   response.
 #> ℹ The PIT area of a correct model is below the limit with a probability of 95%.

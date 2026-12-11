@@ -78,23 +78,25 @@ Science*, 7(4), 473-483.
 ``` r
 data(liberia)
 liberia <- sf::st_as_sf(liberia, coords = c("long", "lat"), crs = 4326)
+# fewer samples than the default, to keep the example fast
+control_mcmc <- set_control_mcmc(n_draws = 500, burnin = 500, thin = 5)
 fit <- glgpm(npos ~ log(elevation) + gp(), denominator = ntest,
              data = liberia, distance_crs = 32629, family = "binomial",
-             messages = FALSE)
+             control_mcmc = control_mcmc, seed = 1, messages = FALSE)
 ess <- summarise_mcmc(fit)
 # The mean and the five locations with the smallest effective sample size
 ess[1, ]
 #> # A tibble: 1 × 3
 #>   effect    index   ess
 #>   <chr>     <int> <dbl>
-#> 1 mean of S    NA 1615.
+#> 1 mean of S    NA  182.
 head(ess[order(ess$ess), ], 5)
 #> # A tibble: 5 × 3
 #>   effect index   ess
 #>   <chr>  <int> <dbl>
-#> 1 S         78 1217.
-#> 2 S         57 1222.
-#> 3 S         41 1253.
-#> 4 S         33 1255.
-#> 5 S         44 1279.
+#> 1 S         36  111.
+#> 2 S         15  130.
+#> 3 S         45  144.
+#> 4 S         68  152.
+#> 5 S         63  170.
 ```

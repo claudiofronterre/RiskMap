@@ -472,11 +472,11 @@ uncertain_prediction$predictions
 #> # A tibble: 5 × 17
 #>       y region  province pop_dens ID_loc           geometry fixed offset
 #> * <dbl> <fct>   <fct>       <dbl>  <int>        <POINT [m]> <dbl>  <dbl>
-#> 1  6.74 Toscana Pisa         536.      1 (165557.8 4845668)  9.12      0
-#> 2  8.56 Toscana Pisa         536.      1 (165557.8 4845668)  9.12      0
-#> 3  8.05 Toscana Pisa         536.      1 (165557.8 4845668)  9.12      0
-#> 4  7.53 Toscana Pisa         536.      1 (165557.8 4845668)  9.12      0
-#> 5  7.16 Toscana Pisa         536.      1 (165557.8 4845668)  9.12      0
+#> 1  6.74 Toscana Pisa         536.      1 (165557.8 4845668)  9.14      0
+#> 2  8.56 Toscana Pisa         536.      1 (165557.8 4845668)  9.14      0
+#> 3  8.05 Toscana Pisa         536.      1 (165557.8 4845668)  9.14      0
+#> 4  7.53 Toscana Pisa         536.      1 (165557.8 4845668)  9.14      0
+#> 5  7.16 Toscana Pisa         536.      1 (165557.8 4845668)  9.14      0
 #> # ℹ 9 more variables: spatial_mean <dbl>, spatial_lower <dbl>,
 #> #   spatial_upper <dbl>, link_mean <dbl>, link_lower <dbl>, link_upper <dbl>,
 #> #   response_mean <dbl>, response_lower <dbl>, response_upper <dbl>
@@ -523,24 +523,24 @@ areal_prediction$boundary_summary
 #>    boundary_id aggregate quantity  summary threshold       value
 #> 1            1      mean    fixed estimate        NA 10.30974195
 #> 2            1      mean   offset estimate        NA  0.00000000
-#> 3            1      mean  spatial     mean        NA -0.35203663
-#> 4            1      mean  spatial    lower        NA -0.52255835
-#> 5            1      mean  spatial    upper        NA -0.18297709
-#> 6            1      mean     link     mean        NA  9.95770532
-#> 7            1      mean     link    lower        NA  9.78718359
-#> 8            1      mean     link    upper        NA 10.12676486
-#> 9            1      mean response     mean        NA  9.95770532
-#> 10           1      mean response    lower        NA  9.78718359
-#> 11           1      mean response    upper        NA 10.12676486
+#> 3            1      mean  spatial     mean        NA -0.35200048
+#> 4            1      mean  spatial    lower        NA -0.52204474
+#> 5            1      mean  spatial    upper        NA -0.18573769
+#> 6            1      mean     link     mean        NA  9.95774146
+#> 7            1      mean     link    lower        NA  9.78769721
+#> 8            1      mean     link    upper        NA 10.12400425
+#> 9            1      mean response     mean        NA  9.95774146
+#> 10           1      mean response    lower        NA  9.78769721
+#> 11           1      mean response    upper        NA 10.12400425
 #> 12           2      mean    fixed estimate        NA  9.36720129
 #> 13           2      mean   offset estimate        NA  0.00000000
-#> 14           2      mean  spatial     mean        NA  0.23783569
-#> 15           2      mean  spatial    lower        NA  0.04083409
-#> 16           2      mean  spatial    upper        NA  0.43255952
-#> 17           2      mean     link     mean        NA  9.60503698
-#> 18           2      mean     link    lower        NA  9.40803537
-#> 19           2      mean     link    upper        NA  9.79976081
-#> 20           2      mean response     mean        NA  9.60503698
-#> 21           2      mean response    lower        NA  9.40803537
-#> 22           2      mean response    upper        NA  9.79976081
+#> 14           2      mean  spatial     mean        NA  0.23779164
+#> 15           2      mean  spatial    lower        NA  0.04607755
+#> 16           2      mean  spatial    upper        NA  0.43427889
+#> 17           2      mean     link     mean        NA  9.60499293
+#> 18           2      mean     link    lower        NA  9.41327884
+#> 19           2      mean     link    upper        NA  9.80148018
+#> 20           2      mean response     mean        NA  9.60499293
+#> 21           2      mean response    lower        NA  9.41327884
+#> 22           2      mean response    upper        NA  9.80148018
 ```
