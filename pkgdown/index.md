@@ -20,27 +20,33 @@ its uncertainty.</p>
 <!-- badges: end -->
 :::
 
-RiskMap implements generalised linear geostatistical models for Gaussian,
-binomial, Poisson and negative binomial outcomes, fitted by Monte Carlo maximum
-likelihood, or by exact maximum likelihood for Gaussian outcomes. It was
-developed for public health, for example to map the prevalence of a disease
-from surveys, and applies to any outcome measured at geo-referenced locations.
+RiskMap implements generalised linear Gaussian process models (GLGPMs) for
+Gaussian, binomial, Poisson and negative binomial outcomes, fitted by Monte
+Carlo maximum likelihood, or by exact maximum likelihood for Gaussian outcomes.
+It was developed for public health, for example to map the prevalence of a
+disease from surveys, but can be applied to any outcome measured at
+geo-referenced locations.
 
 <hr class="rm-rule">
 
 ## Installation
 
-RiskMap 2.0 is not yet on CRAN, so install it from GitHub. It contains C++
-code, which needs [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on
-Windows and the Xcode command line tools on macOS.
+Install RiskMap from CRAN:
+
+``` r
+install.packages("RiskMap")
+```
+
+or the development version from GitHub. RiskMap contains C++ code, so
+installing it from GitHub needs
+[Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, and the
+Xcode command line tools and [GNU Fortran](https://mac.r-project.org/tools/)
+on macOS.
 
 ``` r
 # install.packages("remotes")
 remotes::install_github("claudiofronterre/RiskMap")
 ```
-
-`install.packages("RiskMap")` installs RiskMap 1.0.0 from CRAN, whose
-interface is different.
 
 ## Get started {#get-started}
 
