@@ -1272,7 +1272,7 @@ describe_summary_link <- function(link_name, invlink_expression) {
 ##' Quarto, R Markdown, HTML, LaTeX and the R console.
 ##' @param object A fit from [glgpm()] or its [summary()][summary.RiskMap()],
 ##' an assessment of fits from [assess_fit()] or its
-##' [summary()][summary.RiskMap_predictive_check()], a cross-validation from
+##' [summary()][summary.RiskMap_simulation_check()], a cross-validation from
 ##' [assess_prediction()] or its [summary()][summary.RiskMap_cross_validation()],
 ##' or a prediction over `boundaries` from [predict()][predict.RiskMap()] (see
 ##' [to_table.RiskMap_prediction()]).
@@ -1352,7 +1352,7 @@ to_table.summary.RiskMap <- function(object, digits = 3, col_names = NULL,
 ##' @rdname to_table
 ##' @export
 to_table.default <- function(object, ...) {
-  abort_input("{.arg object} must be a {.cls RiskMap} fit or its summary, a {.cls RiskMap_predictive_check} or {.cls RiskMap_cross_validation} result or its summary, or a {.cls RiskMap_prediction} over {.arg boundaries}, not {.obj_type_friendly {object}}.", arg = "object")
+  abort_input("{.arg object} must be a {.cls RiskMap} fit or its summary, a {.cls RiskMap_simulation_check} or {.cls RiskMap_cross_validation} result or its summary, or a {.cls RiskMap_prediction} over {.arg boundaries}, not {.obj_type_friendly {object}}.", arg = "object")
 }
 
 ##' The table of a fit, formatted for `kable()`

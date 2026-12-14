@@ -15,8 +15,8 @@
 ##' @param model Names of the models to include, all of them by default.
 ##' @param colour The colour of what is observed. The histograms and the bands
 ##'   have paler versions of it.
-##' @param ... For `plot()`, the arguments of `plot_predictive_check()`. For
-##'   `plot_predictive_check()`, not used, and an error if given, so that a
+##' @param ... For `plot()`, the arguments of `plot_simulation_check()`. For
+##'   `plot_simulation_check()`, not used, and an error if given, so that a
 ##'   misspelt argument is not ignored. Add \pkg{ggplot2} components to the
 ##'   plot with `+`.
 ##'
@@ -26,7 +26,7 @@
 ##' The histograms are those of the simulated datasets, with the models in rows,
 ##' and the vertical line is the observed value. The darker bars are the simulated
 ##' values at or above the observed one, whose proportion
-##' [summary()][summary.RiskMap_predictive_check()] gives. The observed value is
+##' [summary()][summary.RiskMap_simulation_check()] gives. The observed value is
 ##' unusual for the model when it is in a tail of the histogram, beyond nearly all
 ##' of the bars. It doesn't have to be in the middle. A bar at the observed value
 ##' is darker, so the whole histogram is when the observed value is the smallest
@@ -54,18 +54,18 @@
 ##' fit <- glgpm(y ~ log(pop_dens) + gp(), data = example_data,
 ##'              family = "gaussian", messages = FALSE)
 ##' result <- assess_fit(fit, nsim = 199, seed = 1)
-##' plot_predictive_check(result)
-##' plot_predictive_check(result, type = "distribution")
-##' plot_predictive_check(result, type = "variogram")
+##' plot_simulation_check(result)
+##' plot_simulation_check(result, type = "distribution")
+##' plot_simulation_check(result, type = "variogram")
 ##'
 ##' # Only the variogram, which is then what is drawn
 ##' result <- assess_fit(fit, "variogram", nsim = 199, seed = 1)
 ##' plot(result)
 ##' @export
-plot_predictive_check <- function(x, type = NULL, model = NULL,
+plot_simulation_check <- function(x, type = NULL, model = NULL,
                                   colour = "#00857F", ...) {
   check_supplied(x)
-  check_plot_object(x, "RiskMap_predictive_check", "plot_predictive_check",
+  check_plot_object(x, "RiskMap_simulation_check", "plot_simulation_check",
                     "assess_fit")
   check_dots_unused(...)
   type <- check_drawn_type(type, x)
@@ -80,12 +80,12 @@ plot_predictive_check <- function(x, type = NULL, model = NULL,
          variogram = plot_check_variogram(x, shown, colours))
 }
 
-##' @rdname plot_predictive_check
-##' @method plot RiskMap_predictive_check
+##' @rdname plot_simulation_check
+##' @method plot RiskMap_simulation_check
 ##' @export
-plot.RiskMap_predictive_check <- function(x, ...) plot_predictive_check(x, ...)
+plot.RiskMap_simulation_check <- function(x, ...) plot_simulation_check(x, ...)
 
-##' What to draw of a predictive check, by default the first thing it has
+##' What to draw of a simulation check, by default the first thing it has
 ##'
 ##' @param x The check.
 ##' @noRd
@@ -101,9 +101,9 @@ check_drawn_type <- function(type, x, call = rlang::caller_env()) {
   type
 }
 
-##' The theme of the panels of a predictive check
+##' The theme of the panels of a simulation check
 ##' @noRd
-predictive_check_theme <- function(colours) {
+simulation_check_theme <- function(colours) {
   validation_theme() +
     theme(panel.border = element_rect(colour = colours$frame, fill = NA,
                                       linewidth = 0.4))
@@ -162,7 +162,7 @@ plot_check_statistics <- function(x, models, colours) {
                colour = colours$line, linewidth = 0.8) +
     scale_y_continuous(expand = expansion(c(0, 0.06))) +
     labs(x = NULL, y = "Simulated datasets") +
-    predictive_check_theme(colours) +
+    simulation_check_theme(colours) +
     theme(panel.grid = element_blank())
   if (length(models) > 1L) {
     out + facet_grid(rows = vars(.data$model), cols = vars(.data$statistic),
@@ -262,7 +262,7 @@ plot_check_distribution <- function(x, models, colours) {
                        labels = c("0", "0.25", "0.5", "0.75", "1"),
                        expand = expansion(0.02)) +
     labs(x = label, y = paste0("Proportion of ", x$unit, "s at or below")) +
-    predictive_check_theme(colours)
+    simulation_check_theme(colours)
   out <- if (x$quantity == "prevalence") {
     out + scale_x_continuous(labels = scales::label_percent(),
                              expand = expansion(0))
@@ -324,7 +324,7 @@ plot_check_variogram <- function(x, models, colours) {
     scale_y_continuous(expand = expansion(c(0, 0.05))) +
     labs(x = paste0("Distance (", x$distance_units, ")"),
          y = "Semivariance of the residuals") +
-    predictive_check_theme(colours)
+    simulation_check_theme(colours)
   if (length(models) > 1L) out <- out + facet_wrap(vars(.data$model))
   out
 }

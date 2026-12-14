@@ -100,7 +100,7 @@ in the source repository.
 - `assess_fit()` shows whether a model could have produced the data. It compares
   statistics of the data, their distribution and the variogram of the residuals
   from the covariates with those of datasets simulated from the model, which
-  `plot_predictive_check()` draws. The statistics can be given by name or as
+  `plot_simulation_check()` draws. The statistics can be given by name or as
   functions. `?assessment` says which function answers which question about a
   model.
 - `assess_prediction()` compares models by spatial cross-validation, on the test
