@@ -4,10 +4,13 @@
 \alias{summary.RiskMap_assess_simulation}
 \title{Summarize Simulation Results}
 \usage{
-\method{summary}{RiskMap_assess_simulation}(object, ...)
+\method{summary}{RiskMap_assess_simulation}(object, reference = NULL, ...)
 }
 \arguments{
 \item{object}{An object of class \code{RiskMap_assess_simulation}, as returned by \code{assess_simulation}.}
+
+\item{reference}{The name of the model that the others are compared with.
+By default the first model.}
 
 \item{...}{Not used, and an error if given, so that a misspelt argument
 is not ignored.}
@@ -16,9 +19,14 @@ is not ignored.}
 A list of class \code{summary.RiskMap_assess_simulation} with one
 element per assessed spatial scale (\code{location} and/or \code{area}), each holding:
 \itemize{
-\item \code{mse}: a data frame with, for each model, the number of simulations
-(\code{n_sim}), the number with a result (\code{n_valid}), and the mean and
-standard deviation of the MSE across simulations (\code{MSE_mean}, \code{MSE_sd});
+\item \code{measures}: a data frame with, for each model, the number of simulations
+with a result (\code{n}) and, for each measure, its average over them and its
+Monte Carlo standard error (for example \code{bias} and \code{bias_se}). The mean
+squared error is also given as its root (\code{rmse} and \code{rmse_se}).
+\item \code{differences}: when there are several models, a data frame with, for
+each model other than the reference, the number of simulations where both
+have a result (\code{n}), and the average difference from the reference of
+each measure with its standard error.
 \item \code{classify}: for each model, \code{classify_res}, the average sensitivity,
 specificity, PPV, NPV and CC by category across simulations, \code{n_valid},
 the number of simulations with a defined value of each metric, \code{n_sim},
@@ -26,9 +34,37 @@ and \code{cc_summary}, the mean, standard deviation and 2.5\% and 97.5\%
 quantiles of the overall proportion of correct classification.
 }
 
-It also holds \code{fits}, the number of model fits (\code{n}), of failed fits
-(\code{failed}) and of fits with warnings (\code{warned}).
+It also holds \code{reference}, \code{n_sim}, the number of simulations, \code{n_units},
+the number of locations and of areas assessed, \code{level}, the level of the
+prediction intervals, and \code{fits}, the number of model fits (\code{n}), of
+failed fits (\code{failed}) and of fits with warnings (\code{warned}).
 }
 \description{
-Summarizes the results of model evaluations from a \code{RiskMap_assess_simulation} object. Provides average metrics for classification by category and overall correct classification (CC) summary.
+Averages the measures of an assessment from
+\code{\link[=assess_simulation]{assess_simulation()}} over the simulations, with their Monte Carlo
+standard errors, and compares each model with a reference model over the
+simulations where both have a result.
+}
+\details{
+The Monte Carlo standard error of an average over \eqn{n}
+simulations is the standard deviation of the measure across them divided by
+\eqn{\sqrt{n}}. The root mean squared error is the square root of the
+average mean squared error, and its standard error is that of the average
+divided by twice the root mean squared error.
+
+A difference from the reference is the average over the simulations of the
+difference between the two models' values in each simulation, with the
+standard deviation of those differences divided by \eqn{\sqrt{n}}. The
+models share the data and the random numbers of each simulation, so their
+values tend to move together, and the standard error of their difference is
+then smaller than the two standard errors of the averages suggest. The
+difference of root mean squared errors and its standard error, by the delta
+method, come from the average mean squared errors of the two models over the
+same simulations.
+
+A lower root mean squared error is better, but a difference of bias or of
+coverage only gives the direction in which the model differs from the
+reference. The better bias is the one nearer zero, and the better coverage
+the one nearer \code{level}, so that a model with a bias of 0.01 against -0.02
+has a positive difference and is still the less biased.
 }

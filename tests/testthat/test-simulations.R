@@ -461,11 +461,12 @@ test_that("assess_simulation computes grid and area objectives in one combined r
                tolerance = 0.05)
 
   s <- summary(combined)
-  expect_setequal(names(s), c("location", "area", "fits"))
+  expect_setequal(names(s), c("location", "area", "reference", "n_sim",
+                              "n_units", "fits"))
   expect_s3_class(s, "summary.RiskMap_assess_simulation")
   # Each spatial scale has its own section, the locations first.
   expect_match(squish(capture.output(print(s))),
-               "Locations -+ Mean squared error .* Areas -+ Mean squared error")
+               "Locations \\([0-9]+\\) -+ Model RMSE .* Areas \\(1\\) -+ Model RMSE")
 
   combined_classify <- assess_simulation(sim, models = list(intercept = gaussian_intercept_model),
                                          control_mcmc = control_mcmc,
@@ -506,22 +507,26 @@ test_that("assess_simulation classifies by default only when breaks are given #3
   }
   breaks <- c(-3, -1, 0, 1, 3)
 
-  # Without breaks the default is the mean squared error alone.
+  # Without breaks the default is every measure but the classification.
   by_default <- assess()
-  expect_identical(names(by_default$objective$location), "mse")
-  expect_identical(by_default, assess(objective = "mse"))
+  expect_identical(names(by_default$objective$location),
+                   c("mse", "bias", "coverage", "width"))
+  expect_identical(by_default, assess(objective = c("mse", "bias", "coverage")))
   expect_match(squish(capture.output(print(by_default))),
-               "by mean squared error\\.")
+               "by mean squared error, bias and coverage of 95% intervals\\.")
 
   # With breaks the default adds the classification.
   with_breaks <- assess(breaks = breaks)
-  expect_identical(names(with_breaks$objective$location), c("mse", "classify"))
+  expect_identical(names(with_breaks$objective$location),
+                   c("mse", "bias", "coverage", "width", "classify"))
   expect_identical(with_breaks,
-                   assess(objective = c("mse", "classify"), breaks = breaks))
+                   assess(objective = c("mse", "bias", "coverage", "classify"),
+                          breaks = breaks))
 
-  # An objective that is given is kept, with or without breaks.
-  expect_identical(names(assess(objective = "mse", breaks = breaks)$objective$location),
-                   "mse")
+  # An objective that is given is kept, and breaks it doesn't use stop.
+  expect_identical(names(assess(objective = "mse")$objective$location), "mse")
+  expect_input_error(assess(objective = "mse", breaks = breaks), "breaks",
+                     "used only when")
   expect_input_error(assess(objective = "classify"), "breaks",
                      "must be given when")
 })

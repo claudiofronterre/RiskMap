@@ -2242,6 +2242,25 @@ and their `colour` argument changes it.
   `breaks` still stops, and a call that gives `objective` or `breaks` has the
   same results as before. Every call in the tests and the golden battery
   gave `objective`, and the example of the help page now leaves it out.
+- `assess_simulation()` takes `"bias"` and `"coverage"` in `objective`, and
+  `level`, the level of the prediction intervals, as in `predict()` (#433).
+  The bias is the mean difference between the predictive mean and the truth,
+  the coverage the share of true values within the equal-tailed intervals of
+  `predict()`, and `width` their mean width, each a matrix of models by
+  simulations like `mse`. The default of `objective` is every measure that the
+  other arguments allow, `c("mse", "bias", "coverage")` and `"classify"` when
+  `breaks` are given, where it was `"mse"`. `breaks` with an `objective`
+  without `"classify"` stop, where they were ignored, and so does `level` with
+  one without `"coverage"`. The result records `n_units`, the number of
+  locations and of areas assessed, and `level`, which `print()` gives.
+  `summary()` takes `reference`, the first model by default, and gives for each
+  scale `measures`, the average of each measure over the simulations with its
+  Monte Carlo standard error, and the root mean squared error, and
+  `differences`, the average paired difference of each other model from the
+  reference over the simulations where both have results, with its standard
+  error and the delta method for the root mean squared error. It gave the mean
+  and standard deviation of the mean squared error (`MSE_mean`, `MSE_sd`) with
+  `n_sim` and `n_valid`. The classification is summarised as before.
 - In the classification of `assess_simulation()` the lowest class includes the
   first break and values beyond the breaks belong to the end classes, for the
   truth and for the draws, as in the maps of `plot_prediction()`. A true value
