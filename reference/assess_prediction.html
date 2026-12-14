@@ -82,6 +82,7 @@ the area between the calibration curve and the identity line
 <span>  <span class="va">models</span>,</span>
 <span>  <span class="va">test_sets</span>,</span>
 <span>  refit <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  pool <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  control_mcmc <span class="op">=</span> <span class="fu"><a href="set_control_mcmc.html">set_control_mcmc</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  messages <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"RiskMap.messages"</span>, <span class="cn">TRUE</span><span class="op">)</span>,</span>
@@ -109,6 +110,13 @@ or a list of the training rows, <code>train</code>, and the test rows, <code>tes
 training set. If <code>FALSE</code> (the default), they are fixed at the estimates
 from all the data, and only the predictions are conditioned on the
 training set. See Details.</p></dd>
+
+
+<dt id="arg-pool">pool<a class="anchor" aria-label="anchor" href="#arg-pool"></a></dt>
+<dd><p>Logical, whether the outcomes of each group of a test set are
+pooled and the pooled outcomes scored, instead of each observation. The
+test sets must have groups, from <code>create_test_sets(groups = )</code>. See
+"Pooled outcomes of groups".</p></dd>
 
 
 <dt id="arg-control-mcmc">control_mcmc<a class="anchor" aria-label="anchor" href="#arg-control-mcmc"></a></dt>
@@ -146,7 +154,16 @@ observation. <code>model</code>, <code>test_set</code> and <code>row</code> iden
 row of the data, <code>CRPS</code> and <code>SCRPS</code> are its scores, and <code>pit_lower</code>
 and <code>pit_upper</code> are its predictive distribution function just below
 the observation and at the observation, which are equal for Gaussian
-models.</p></dd>
+models. With <code>pool = TRUE</code> it has a row for each model, test set and
+group, with <code>group</code> instead of <code>row</code>.</p></dd>
+
+<dt>predictions</dt>
+<dd><p>A data frame with the same rows, with the <code>observed</code>
+outcome, the <code>mean</code> of its predictive distribution and its quantiles
+<code>lower_90</code>, <code>lower_50</code>, <code>median</code>, <code>upper_50</code> and <code>upper_90</code>, at
+probabilities 0.05, 0.25, 0.5, 0.75 and 0.95. A binomial outcome is given
+as the share of positives. With <code>pool = TRUE</code> it has the number of
+observations pooled, <code>n</code>.</p></dd>
 
 <dt>calibration</dt>
 <dd><p>A list with <code>area</code>, a data frame with one row for each
@@ -162,8 +179,8 @@ draws the calibration of <code>groups</code>.</p></dd>
 <dt>test_sets</dt>
 <dd><p>The test sets, of class <code>RiskMap_test_sets</code>.</p></dd>
 
-<dt>refit</dt>
-<dd><p>The value of <code>refit</code>.</p></dd>
+<dt>refit, pool</dt>
+<dd><p>The values of <code>refit</code> and <code>pool</code>.</p></dd>
 
 <dt>family</dt>
 <dd><p>The family of each model.</p></dd>
@@ -175,6 +192,15 @@ whose refit, prediction or scores failed, with columns <code>model</code>,
 
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="test-sets">Test sets<a class="anchor" aria-label="anchor" href="#test-sets"></a></h2>
+    <p>The test sets define the prediction task that is assessed, such as
+predicting between the surveyed locations, in an area without data, or the
+outcome of a whole area with <code>pool = TRUE</code> (see <code><a href="create_test_sets.html">create_test_sets()</a></code>). The
+scores, the area and its limit are those of that task, so scores from
+different kinds of test sets, or of observations and of pooled outcomes,
+aren't comparable.</p>
+    </div>
     <div class="section level2">
     <h2 id="fixed-and-refitted-parameters">Fixed and refitted parameters<a class="anchor" aria-label="anchor" href="#fixed-and-refitted-parameters"></a></h2>
     <p>Fixed parameters, the default, suit a check of the calibration of a model.
@@ -308,12 +334,54 @@ score \((p - y)^2\) of the predictive probability \(p\) that
 \(y = 1\), and the scores still compare models.</p>
     </div>
     <div class="section level2">
+    <h2 id="pooled-outcomes-of-groups">Pooled outcomes of groups<a class="anchor" aria-label="anchor" href="#pooled-outcomes-of-groups"></a></h2>
+    <p>Maps often give the prevalence or the number of cases of areas, such as
+districts. With test sets of groups and <code>pool = TRUE</code>, the outcomes of the
+observations of each group of a test set are pooled, and the predictions of
+the pooled outcomes are scored. The pooled outcome is the mean of the
+observations for a Gaussian model, the number of positives over the number
+tested for a binomial model, and the total count for a Poisson or negative
+binomial model. Its predictive distribution comes from the joint draws of
+the observations of the test set, so the dependence between the
+observations of a group counts. For a Gaussian model it is normal, with the
+mean and the standard deviation of the draws of the mean of the
+observations. For counts it is the distribution of the sum of the counts
+given each draw of their means, averaged over the draws, which includes
+the variation of the counts around their means, as the observed outcome
+does. It is exact for binomial and negative binomial counts. A pooled
+Poisson count is a Poisson count, whose distribution above 100 is computed
+on the grid of one count (see "Scores").</p>
+<p>The scores of observations are a poor guide to the predictions of areas
+(Kennedy <em>et al.</em> 2023). A model whose nugget takes up the variation of a
+spatially correlated field, for example, can predict each location with
+calibrated intervals and the outcome of an area too confidently, since the
+nugget averages out over the locations of the area and the field doesn't.
+The scores and the calibration of the observations can't show this, and
+those of the pooled outcomes can.</p>
+<p>The scores are those of the pooled outcomes, so the CRPS of a binomial
+model is in the units of a share of positives. <a href="summary.RiskMap_cross_validation.html">summary()</a>
+gives each group the average of its scores over the test sets that hold it
+out, so that it counts once, and then averages over the groups.</p>
+<p>The calibration curve is that of the PIT of the pooled outcomes, and its
+reference is simulated as for observations, with the pooled outcomes of
+the simulated datasets. Their pooled outcome is the sum of the Gaussian
+observations of the working model of the group, weighted by how much the
+expected outcome of each observation changes with its linear predictor.
+For counts, its PIT value is turned into a pooled count by the predictive
+distribution of the pooled count of the data. With few groups the band is
+wide and the limit high, so only large departures show.
+<code><a href="plot_cross_validation.html">plot_cross_validation()</a></code> with <code>type = "interval"</code> draws the predictive
+interval of each group with its observed outcome.</p>
+    </div>
+    <div class="section level2">
     <h2 id="failures">Failures<a class="anchor" aria-label="anchor" href="#failures"></a></h2>
     <p>A failed refit or prediction does not stop the assessment. The scores of
 that test set are missing and a warning reports the failures. So are those
 of a test set of counts that can't be scored, because a draw of the mean is
 not finite, is outside the range of the family or gives counts above
-\(2^{53}\), or because a binomial denominator is not a whole number.</p>
+\(2^{53}\), or because a binomial denominator is not a whole number, and
+with <code>pool = TRUE</code> of a test set whose pooled binomial or negative binomial
+count is spread over more than about four million counts.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -328,6 +396,10 @@ for count data. <em>Biometrics</em>, 65(4), 1254–1261.
 model to account for the impact of mass drug administration on neglected
 tropical disease prevalence. <em>Journal of the Royal Statistical Society Series
 A: Statistics in Society</em>.<a href="https://doi.org/10.1093/jrsssa/qnag100" class="external-link">doi:10.1093/jrsssa/qnag100</a>
+.</p>
+<p>Kennedy, L., Vehtari, A. &amp; Gelman, A. (2023). Model validation for
+aggregate inferences in out-of-sample prediction. <em>arXiv</em> 2312.06334.
+<a href="https://doi.org/10.48550/arXiv.2312.06334" class="external-link">doi:10.48550/arXiv.2312.06334</a>
 .</p>
     </div>
     <div class="section level2">

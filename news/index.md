@@ -167,6 +167,27 @@ in the source repository.
   [`plot_cross_validation()`](https://claudiofronterre.github.io/RiskMap/reference/plot_cross_validation.md)
   draws the calibration with its 95% joint band, in all the data or by
   `groups` of observations, and maps the scores.
+- Cross-validation checks predictions for areas too.
+  [`create_test_sets()`](https://claudiofronterre.github.io/RiskMap/reference/create_test_sets.md)
+  takes `groups`, the name of a column of the data or a vector, such as
+  districts, and holds out one group at a time or divides the groups at
+  random. With `fraction` below 1 each test set holds out that share of
+  the locations of its groups, and leave-one-out test sets can be
+  repeated. `assess_prediction(pool = TRUE)` then scores the pooled
+  outcome of each group of a test set, the mean for Gaussian models, the
+  positives over the tested for binomial models and the total count for
+  Poisson and negative binomial models, from the joint draws of the
+  group’s observations. The distribution of a pooled count is that of
+  the sum of the counts given the draws, exact for binomial and negative
+  binomial counts and on the grid of one count for Poisson counts, and
+  the calibration of the pooled outcomes has the band and the limit of a
+  correct model, simulated as for observations.
+  `plot_cross_validation(type = "interval")` draws the predictive
+  interval of each group, or of each test observation, with its observed
+  value, and `groups` in
+  [`plot_cross_validation()`](https://claudiofronterre.github.io/RiskMap/reference/plot_cross_validation.md)
+  can name a column of the data
+  ([\#404](https://github.com/claudiofronterre/RiskMap/issues/404)).
 - [`specify_glgpm()`](https://claudiofronterre.github.io/RiskMap/reference/specify_glgpm.md)
   and
   [`simulate_glgpm()`](https://claudiofronterre.github.io/RiskMap/reference/simulate_glgpm.md)

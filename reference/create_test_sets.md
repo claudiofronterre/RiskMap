@@ -15,7 +15,9 @@ create_test_sets(
   size = NULL,
   min_dist = NULL,
   repeats = 1,
-  seed = NULL
+  seed = NULL,
+  groups = NULL,
+  fraction = 1
 )
 ```
 
@@ -31,10 +33,11 @@ create_test_sets(
 
   How the test sets are made.
 
-  - `"leave_one_out"` (the default) has one location in each test set.
+  - `"leave_one_out"` (the default) has one location in each test set,
+    or one group with `groups`.
 
-  - `"random"` divides the locations at random into `n_sets` sets of
-    about equal size.
+  - `"random"` divides the locations, or the groups, at random into
+    `n_sets` sets of about equal size.
 
   - `"cluster"` divides the locations into `n_sets` spatial clusters, by
     k-means on their coordinates.
@@ -44,8 +47,9 @@ create_test_sets(
 
 - n_sets:
 
-  The number of test sets, 10 by default. With `"leave_one_out"` it is
-  the number of locations, and it can't be given.
+  The number of test sets, 10 by default, or the number of groups if
+  there are fewer. With `"leave_one_out"` it is the number of locations
+  or groups, and it can't be given.
 
 - size:
 
@@ -60,12 +64,32 @@ create_test_sets(
 - repeats:
 
   The number of times that a `"random"` or `"cluster"` division is
-  repeated, which gives `repeats` times `n_sets` test sets.
+  repeated, which gives `repeats` times `n_sets` test sets. With
+  `groups` and `fraction` below 1, leave-one-out test sets can be
+  repeated too, each time with other locations of each group.
 
 - seed:
 
   Optional non-negative integer that makes the test sets reproducible.
   The caller's random number state is restored on exit.
+
+- groups:
+
+  Optional group of each row of the data, such as an area, for
+  `"leave_one_out"` and `"random"`. Either the name of a column of
+  `data`, or of the data of the fit, or a vector with a value for each
+  row. The test sets then hold out groups instead of locations. Records
+  at the same location must be in the same group. Rows without a group
+  are never tested and are in every training set. A factor gives the
+  order of the groups, and its levels without rows give no test set.
+
+- fraction:
+
+  With `groups`, the share of the locations of each group that a test
+  set holds out, 1 (the default) for all of them. Below 1, each test set
+  holds out that share of the locations of each of its groups, rounded
+  down, drawn at random, and at least one location. A group with one
+  location is held out whole.
 
 ## Value
 
@@ -107,6 +131,22 @@ An object of class `RiskMap_test_sets`, a list with
 
   As given.
 
+- groups:
+
+  The group of each row of the data, a factor, or `NULL` without groups.
+
+- group_variable:
+
+  The name of the column of the groups, or `NULL`.
+
+- fraction:
+
+  As given, or `NULL` without groups.
+
+- variables:
+
+  The columns of the data, without the geometry.
+
 ## Details
 
 Choose the test sets so that the test locations are about as far from
@@ -141,6 +181,24 @@ The clusters of k-means are the best of 20 random starts. For
 it is at least `min_dist` from those kept so far, until `size` locations
 are kept or every location has been visited. A test set can therefore
 have fewer than `size` locations, and a warning says so.
+
+## Groups
+
+Test sets of groups check predictions for areas, such as the districts
+of a map, where the data have few or no locations. A test set that holds
+out a whole group is predicted from the other groups, as an area without
+data is. With `fraction` below 1 the rest of the group is in the
+training data, as for an area with a few surveyed locations. With
+`assess_prediction(pool = TRUE)` the outcomes of each group are pooled,
+and the predictions of the pooled outcomes are scored. The test sets
+keep the groups and the columns of the data, so that
+[`assess_prediction()`](https://claudiofronterre.github.io/RiskMap/reference/assess_prediction.md)
+and
+[`plot_cross_validation()`](https://claudiofronterre.github.io/RiskMap/reference/plot_cross_validation.md)
+can use them.
+
+Spatial clusters of groups and spaced test sets of groups are not
+available.
 
 ## Test sets made by another package
 
@@ -217,6 +275,32 @@ create_test_sets(example_data, method = "spaced", n_sets = 10, size = 5,
 #> Locations at least 50 km apart.
 #> The distance from a test location to its nearest training location is 120.2 km
 #> in the median and at most 739.1 km.
+#> 
+#> ℹ `plot()` maps the test sets, and `assess_prediction()` scores the predictions
+#>   of models on them.
+
+# One group at a time, and half of the locations of one group at a time,
+# three times
+example_data$half <- ifelse(sf::st_coordinates(example_data)[, 2] >
+                              median(sf::st_coordinates(example_data)[, 2]),
+                            "North", "South")
+create_test_sets(example_data, groups = "half")
+#> ── Test sets for cross-validation ──────────────────────────────────────────────
+#> 2 test sets of 50 observations each from 100 observations at 10 locations.
+#> Leave-one-out by groups, with one of the 2 groups of half in each test set.
+#> The distance from a test location to its nearest training location is 190.3 km
+#> in the median and at most 865.7 km.
+#> 
+#> ℹ `plot()` maps the test sets, and `assess_prediction()` scores the predictions
+#>   of models on them.
+create_test_sets(example_data, groups = "half", fraction = 0.5,
+                 repeats = 3, seed = 1)
+#> ── Test sets for cross-validation ──────────────────────────────────────────────
+#> 6 test sets of 20 observations each from 100 observations at 10 locations.
+#> Leave-one-out by groups, with one of the 2 groups of half in each test set and
+#> 50% of its locations held out. The division is repeated 3 times.
+#> The distance from a test location to its nearest training location is 77.4 km
+#> in the median and at most 220.6 km.
 #> 
 #> ℹ `plot()` maps the test sets, and `assess_prediction()` scores the predictions
 #>   of models on them.

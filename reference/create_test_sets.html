@@ -61,7 +61,9 @@ same set.</p>
 <span>  size <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  min_dist <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  repeats <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  groups <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fraction <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -75,9 +77,10 @@ fitted to, or a fit from <code><a href="glgpm.html">glgpm()</a></code>.</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>How the test sets are made.</p><ul><li><p><code>"leave_one_out"</code> (the default) has one location in each test set.</p></li>
-<li><p><code>"random"</code> divides the locations at random into <code>n_sets</code> sets of about
-equal size.</p></li>
+<dd><p>How the test sets are made.</p><ul><li><p><code>"leave_one_out"</code> (the default) has one location in each test set, or
+one group with <code>groups</code>.</p></li>
+<li><p><code>"random"</code> divides the locations, or the groups, at random into
+<code>n_sets</code> sets of about equal size.</p></li>
 <li><p><code>"cluster"</code> divides the locations into <code>n_sets</code> spatial clusters, by
 k-means on their coordinates.</p></li>
 <li><p><code>"spaced"</code> draws <code>n_sets</code> test sets of <code>size</code> locations that are at
@@ -86,8 +89,9 @@ least <code>min_dist</code> apart.</p></li>
 
 
 <dt id="arg-n-sets">n_sets<a class="anchor" aria-label="anchor" href="#arg-n-sets"></a></dt>
-<dd><p>The number of test sets, 10 by default. With
-<code>"leave_one_out"</code> it is the number of locations, and it can't be given.</p></dd>
+<dd><p>The number of test sets, 10 by default, or the number of
+groups if there are fewer. With <code>"leave_one_out"</code> it is the number of
+locations or groups, and it can't be given.</p></dd>
 
 
 <dt id="arg-size">size<a class="anchor" aria-label="anchor" href="#arg-size"></a></dt>
@@ -102,12 +106,32 @@ are kilometres for an <code>sf</code> object and <code>distance_units</code> for
 
 <dt id="arg-repeats">repeats<a class="anchor" aria-label="anchor" href="#arg-repeats"></a></dt>
 <dd><p>The number of times that a <code>"random"</code> or <code>"cluster"</code>
-division is repeated, which gives <code>repeats</code> times <code>n_sets</code> test sets.</p></dd>
+division is repeated, which gives <code>repeats</code> times <code>n_sets</code> test sets. With
+<code>groups</code> and <code>fraction</code> below 1, leave-one-out test sets can be repeated
+too, each time with other locations of each group.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>Optional non-negative integer that makes the test sets
 reproducible. The caller's random number state is restored on exit.</p></dd>
+
+
+<dt id="arg-groups">groups<a class="anchor" aria-label="anchor" href="#arg-groups"></a></dt>
+<dd><p>Optional group of each row of the data, such as an area,
+for <code>"leave_one_out"</code> and <code>"random"</code>. Either the name of a column of
+<code>data</code>, or of the data of the fit, or a vector with a value for each
+row. The test sets then hold out groups instead of locations. Records
+at the same location must be in the same group. Rows without a group
+are never tested and are in every training set. A factor gives the order
+of the groups, and its levels without rows give no test set.</p></dd>
+
+
+<dt id="arg-fraction">fraction<a class="anchor" aria-label="anchor" href="#arg-fraction"></a></dt>
+<dd><p>With <code>groups</code>, the share of the locations of each group
+that a test set holds out, 1 (the default) for all of them. Below 1, each
+test set holds out that share of the locations of each of its groups,
+rounded down, drawn at random, and at least one location. A group with
+one location is held out whole.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -140,6 +164,19 @@ of the data, in the units of distance.</p></dd>
 <dt>min_dist, size</dt>
 <dd><p>As given.</p></dd>
 
+<dt>groups</dt>
+<dd><p>The group of each row of the data, a factor, or <code>NULL</code>
+without groups.</p></dd>
+
+<dt>group_variable</dt>
+<dd><p>The name of the column of the groups, or <code>NULL</code>.</p></dd>
+
+<dt>fraction</dt>
+<dd><p>As given, or <code>NULL</code> without groups.</p></dd>
+
+<dt>variables</dt>
+<dd><p>The columns of the data, without the geometry.</p></dd>
+
 
 </dl></div>
     <div class="section level2">
@@ -169,6 +206,20 @@ the locations are visited in random order and one is kept if it is at
 least <code>min_dist</code> from those kept so far, until <code>size</code> locations are kept
 or every location has been visited. A test set can therefore have fewer
 than <code>size</code> locations, and a warning says so.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="groups">Groups<a class="anchor" aria-label="anchor" href="#groups"></a></h2>
+    <p>Test sets of groups check predictions for areas, such as the districts of
+a map, where the data have few or no locations. A test set that holds out a
+whole group is predicted from the other groups, as an area without data
+is. With <code>fraction</code> below 1 the rest of the group is in the training data,
+as for an area with a few surveyed locations. With
+<code>assess_prediction(pool = TRUE)</code> the outcomes of each group are pooled,
+and the predictions of the pooled outcomes are scored. The test sets keep
+the groups and the columns of the data, so that <code><a href="assess_prediction.html">assess_prediction()</a></code> and
+<code><a href="plot_cross_validation.html">plot_cross_validation()</a></code> can use them.</p>
+<p>Spatial clusters of groups and spaced test sets of groups are not
+available.</p>
     </div>
     <div class="section level2">
     <h2 id="test-sets-made-by-another-package">Test sets made by another package<a class="anchor" aria-label="anchor" href="#test-sets-made-by-another-package"></a></h2>
@@ -239,6 +290,32 @@ and <code><a href="assess_prediction.html">assess_prediction()</a></code>, which
 <span class="r-out co"><span class="r-pr">#&gt;</span> Locations at least 50 km apart.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The distance from a test location to its nearest training location is 120.2 km</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> in the median and at most 739.1 km.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> `plot()` maps the test sets, and `assess_prediction()` scores the predictions</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   of models on them.</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># One group at a time, and half of the locations of one group at a time,</span></span></span>
+<span class="r-in"><span><span class="co"># three times</span></span></span>
+<span class="r-in"><span><span class="va">example_data</span><span class="op">$</span><span class="va">half</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_coordinates.html" class="external-link">st_coordinates</a></span><span class="op">(</span><span class="va">example_data</span><span class="op">)</span><span class="op">[</span>, <span class="fl">2</span><span class="op">]</span> <span class="op">&gt;</span></span></span>
+<span class="r-in"><span>                              <span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_coordinates.html" class="external-link">st_coordinates</a></span><span class="op">(</span><span class="va">example_data</span><span class="op">)</span><span class="op">[</span>, <span class="fl">2</span><span class="op">]</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                            <span class="st">"North"</span>, <span class="st">"South"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">create_test_sets</span><span class="op">(</span><span class="va">example_data</span>, groups <span class="op">=</span> <span class="st">"half"</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ── <span style="font-weight: bold;">Test sets for cross-validation</span> ──────────────────────────────────────────────</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 test sets of 50 observations each from 100 observations at 10 locations.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Leave-one-out by groups, with one of the 2 groups of half in each test set.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> The distance from a test location to its nearest training location is 190.3 km</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> in the median and at most 865.7 km.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> `plot()` maps the test sets, and `assess_prediction()` scores the predictions</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   of models on them.</span>
+<span class="r-in"><span><span class="fu">create_test_sets</span><span class="op">(</span><span class="va">example_data</span>, groups <span class="op">=</span> <span class="st">"half"</span>, fraction <span class="op">=</span> <span class="fl">0.5</span>,</span></span>
+<span class="r-in"><span>                 repeats <span class="op">=</span> <span class="fl">3</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ── <span style="font-weight: bold;">Test sets for cross-validation</span> ──────────────────────────────────────────────</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6 test sets of 20 observations each from 100 observations at 10 locations.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Leave-one-out by groups, with one of the 2 groups of half in each test set and</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 50% of its locations held out. The division is repeated 3 times.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> The distance from a test location to its nearest training location is 77.4 km</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> in the median and at most 220.6 km.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> `plot()` maps the test sets, and `assess_prediction()` scores the predictions</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   of models on them.</span>
