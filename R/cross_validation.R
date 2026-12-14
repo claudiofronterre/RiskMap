@@ -79,6 +79,15 @@
 ##' }
 ##'
 ##' @details
+##' # Test sets
+##'
+##' The test sets define the prediction task that is assessed, such as
+##' predicting between the surveyed locations, in an area without data, or the
+##' outcome of a whole area with `pool = TRUE` (see [create_test_sets()]). The
+##' scores, the area and its limit are those of that task, so scores from
+##' different kinds of test sets, or of observations and of pooled outcomes,
+##' aren't comparable.
+##'
 ##' # Fixed and refitted parameters
 ##'
 ##' Fixed parameters, the default, suit a check of the calibration of a model.
@@ -232,7 +241,17 @@
 ##' observations of a group counts. For a Gaussian model it is normal, with the
 ##' mean and the standard deviation of the draws of the mean of the
 ##' observations. For counts it is the distribution of the sum of the counts
-##' given each draw of their means, averaged over the draws, which is exact.
+##' given each draw of their means, averaged over the draws, which is exact
+##' and includes the variation of the counts around their means, as the
+##' observed outcome does.
+##'
+##' The scores of observations are a poor guide to the predictions of areas
+##' (Kennedy *et al.* 2023). A model whose nugget takes up the variation of a
+##' spatially correlated field, for example, can predict each location with
+##' calibrated intervals and the outcome of an area too confidently, since the
+##' nugget averages out over the locations of the area and the field doesn't.
+##' The scores and the calibration of the observations can't show this, and
+##' those of the pooled outcomes can.
 ##'
 ##' The scores are those of the pooled outcomes, so the CRPS of a binomial
 ##' model is in the units of a share of positives. [summary()][summary.RiskMap_cross_validation()]
@@ -278,6 +297,10 @@
 ##' model to account for the impact of mass drug administration on neglected
 ##' tropical disease prevalence. *Journal of the Royal Statistical Society Series
 ##' A: Statistics in Society*.\doi{10.1093/jrsssa/qnag100}.
+##'
+##' Kennedy, L., Vehtari, A. & Gelman, A. (2023). Model validation for
+##' aggregate inferences in out-of-sample prediction. *arXiv* 2312.06334.
+##' \doi{10.48550/arXiv.2312.06334}.
 ##'
 ##' @examples
 ##' data(italy_sim)

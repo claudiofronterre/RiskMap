@@ -100,6 +100,15 @@ the area between the calibration curve and the identity line
 (Giorgi \emph{et al.} 2026).
 }
 }
+\section{Test sets}{
+The test sets define the prediction task that is assessed, such as
+predicting between the surveyed locations, in an area without data, or the
+outcome of a whole area with \code{pool = TRUE} (see \code{\link[=create_test_sets]{create_test_sets()}}). The
+scores, the area and its limit are those of that task, so scores from
+different kinds of test sets, or of observations and of pooled outcomes,
+aren't comparable.
+}
+
 \section{Fixed and refitted parameters}{
 Fixed parameters, the default, suit a check of the calibration of a model.
 The reference of a correct model (see "How to read the area") repeats the
@@ -254,7 +263,17 @@ the observations of the test set, so the dependence between the
 observations of a group counts. For a Gaussian model it is normal, with the
 mean and the standard deviation of the draws of the mean of the
 observations. For counts it is the distribution of the sum of the counts
-given each draw of their means, averaged over the draws, which is exact.
+given each draw of their means, averaged over the draws, which is exact
+and includes the variation of the counts around their means, as the
+observed outcome does.
+
+The scores of observations are a poor guide to the predictions of areas
+(Kennedy \emph{et al.} 2023). A model whose nugget takes up the variation of a
+spatially correlated field, for example, can predict each location with
+calibrated intervals and the outcome of an area too confidently, since the
+nugget averages out over the locations of the area and the field doesn't.
+The scores and the calibration of the observations can't show this, and
+those of the pooled outcomes can.
 
 The scores are those of the pooled outcomes, so the CRPS of a binomial
 model is in the units of a share of positives. \link[=summary.RiskMap_cross_validation]{summary()}
@@ -278,7 +297,9 @@ A failed refit or prediction does not stop the assessment. The scores of
 that test set are missing and a warning reports the failures. So are those
 of a test set of counts that can't be scored, because a draw of the mean is
 not finite, is outside the range of the family or gives counts above
-\eqn{2^{53}}, or because a binomial denominator is not a whole number.
+\eqn{2^{53}}, or because a binomial denominator is not a whole number, and
+with \code{pool = TRUE} of a test set whose pooled binomial or negative binomial
+count is spread over more than about four million counts.
 }
 
 \examples{
@@ -318,6 +339,10 @@ Giorgi, E., Fronterre, C. & Diggle, P. J. (2026). A decay-adjusted spatio-tempor
 model to account for the impact of mass drug administration on neglected
 tropical disease prevalence. \emph{Journal of the Royal Statistical Society Series
 A: Statistics in Society}.\doi{10.1093/jrsssa/qnag100}.
+
+Kennedy, L., Vehtari, A. & Gelman, A. (2023). Model validation for
+aggregate inferences in out-of-sample prediction. \emph{arXiv} 2312.06334.
+\doi{10.48550/arXiv.2312.06334}.
 }
 \seealso{
 \code{\link[=create_test_sets]{create_test_sets()}} makes the test sets. The methods for a
