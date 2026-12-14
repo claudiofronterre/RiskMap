@@ -31,7 +31,7 @@
         observed one or above it. An observed value outside the 95% interval is
         unusual for the model, and 50% is not a target.
       
-      i `plot_predictive_check()` draws the statistics, the distribution and the
+      i `plot_simulation_check()` draws the statistics, the distribution and the
         variogram.
 
 ---

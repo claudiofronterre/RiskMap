@@ -1,5 +1,5 @@
 # Checks of models against data simulated from them, assess_fit(), and the
-# methods of its result. The plots are in predictive_check_plots.R.
+# methods of its result. The plots are in simulation_check_plots.R.
 
 ##' @title Assess models against data simulated from them
 ##'
@@ -40,7 +40,7 @@
 ##'   [riskmap_progress]. Defaults to the option `RiskMap.messages`, or `TRUE`
 ##'   if it is not set.
 ##'
-##' @return A list of class `RiskMap_predictive_check`, containing
+##' @return A list of class `RiskMap_simulation_check`, containing
 ##' \describe{
 ##'   \item{observed}{A data frame with the observed `value` of each `statistic`
 ##'     that is a number for each `model`.}
@@ -161,8 +161,8 @@
 ##' for example, the proportion of zeros of every simulated dataset is at or
 ##' above theirs, also for a model that seldom gives any.
 ##'
-##' @seealso [plot_predictive_check()], which `plot()` of the result also calls,
-##'   [summary()][summary.RiskMap_predictive_check()], [to_table()], and
+##' @seealso [plot_simulation_check()], which `plot()` of the result also calls,
+##'   [summary()][summary.RiskMap_simulation_check()], [to_table()], and
 ##'   [simulate_glgpm()] for the simulations. [assessment] says which function
 ##'   answers which question about a model.
 ##'
@@ -178,7 +178,7 @@
 ##'
 ##' result <- assess_fit(models, nsim = 199, seed = 1)
 ##' summary(result)
-##' plot_predictive_check(result, type = "variogram")
+##' plot_simulation_check(result, type = "variogram")
 ##'
 ##' # Numbers by name, one of one's own, and the variogram
 ##' describe <- function(data) {
@@ -186,7 +186,7 @@
 ##' }
 ##' result <- assess_fit(models, list("sd", describe, "variogram"), nsim = 199,
 ##'                      seed = 1)
-##' plot_predictive_check(result)
+##' plot_simulation_check(result)
 ##'
 ##' @export
 assess_fit <- function(models, statistics = NULL, breaks = NULL, nsim = 1000,
@@ -254,11 +254,11 @@ assess_fit <- function(models, statistics = NULL, breaks = NULL, nsim = 1000,
   if (return_simulations) {
     out$simulations <- lapply(described, `[[`, "simulation")
   }
-  class(out) <- "RiskMap_predictive_check"
+  class(out) <- "RiskMap_simulation_check"
   stamp_version(out)
 }
 
-##' What there is to draw of a predictive check
+##' What there is to draw of a simulation check
 ##'
 ##' What was asked for, without a variogram that the data don't have.
 ##' @param x The check.
@@ -267,7 +267,7 @@ drawn_types <- function(x) {
   x$types[x$types != "variogram" | !is.null(x$variogram)]
 }
 
-##' Why a predictive check doesn't have the variogram that was asked for
+##' Why a simulation check doesn't have the variogram that was asked for
 ##' @param breaks The breakpoints of its distance classes.
 ##' @noRd
 missing_variogram <- function(breaks) {
@@ -278,7 +278,7 @@ missing_variogram <- function(breaks) {
   }
 }
 
-##' The coverage of the joint envelopes of a predictive check
+##' The coverage of the joint envelopes of a simulation check
 ##' @noRd
 check_level <- function() 0.95
 
@@ -362,7 +362,7 @@ read_statistics <- function(statistics, quantity,
        curves = intersect(curve_names(), unlist(statistics[is_curve])))
 }
 
-##' The observations, their locations and denominators, for a predictive check
+##' The observations, their locations and denominators, for a simulation check
 ##'
 ##' The prevalence of one person is only 0 or 1, and so are its distribution and
 ##' statistics. With denominators that are all 1, those of the locations are
@@ -392,7 +392,7 @@ check_records <- function(fit, quantity) {
        weights = denominators / totals[indexed$index])
 }
 
-##' The distance classes of the variogram of a predictive check
+##' The distance classes of the variogram of a simulation check
 ##'
 ##' @return A list with the `breaks` and the `classes`, which are `NULL` when no
 ##'   pair of locations is in a class.
@@ -813,7 +813,7 @@ distribution_values <- function(values, n_values = 200L) {
 ##' @param ... Not used, and an error if given, so that a misspelt argument
 ##'   is not ignored.
 ##'
-##' @return A data frame of class `summary.RiskMap_predictive_check` with one
+##' @return A data frame of class `summary.RiskMap_simulation_check` with one
 ##'   row for each statistic and model, and the columns `model`, `statistic`,
 ##'   `observed`, `median`, `lower`, `upper`, `at_or_above`, the proportion of
 ##'   simulated values at or above the observed one, and `n_not_finite`, the
@@ -830,20 +830,20 @@ distribution_values <- function(values, n_values = 200L) {
 ##' observed one, and where there are many of them it can be 1, or near 1, for a
 ##' value that isn't unusual. See [assess_fit()].
 ##'
-##' The printed summary also says what [plot_predictive_check()] draws when there
+##' The printed summary also says what [plot_simulation_check()] draws when there
 ##' are no statistics that are numbers, why there is no variogram when one was
 ##' asked for and couldn't be calculated, and, for a binomial model whose
 ##' denominators are all 1, that the prevalences are those of the locations. It
 ##' doesn't say whether the observed distribution and variogram are inside their
 ##' joint envelopes, which depends on how wide the envelopes are.
-##' [plot_predictive_check()] draws the envelopes, with the observed curve in
+##' [plot_simulation_check()] draws the envelopes, with the observed curve in
 ##' another colour where it is outside them, and the `outside` columns of the
 ##' result of [assess_fit()] record where it is.
 ##'
 ##' @seealso [assess_fit()], and [to_table()] for a table to render.
-##' @method summary RiskMap_predictive_check
+##' @method summary RiskMap_simulation_check
 ##' @export
-summary.RiskMap_predictive_check <- function(object, ...) {
+summary.RiskMap_simulation_check <- function(object, ...) {
   check_dots_unused(...)
   models <- names(object$family)
   # Without statistics that are numbers, there are no rows.
@@ -865,11 +865,11 @@ summary.RiskMap_predictive_check <- function(object, ...) {
   attr(out, "check") <- object[c("nsim", "seed", "level", "quantity", "response",
                                  "statistic_labels", "variogram",
                                  "distribution", "types", "breaks", "unit")]
-  class(out) <- c("summary.RiskMap_predictive_check", "data.frame")
+  class(out) <- c("summary.RiskMap_simulation_check", "data.frame")
   out
 }
 
-##' One row of the summary of a predictive check
+##' One row of the summary of a simulation check
 ##' @noRd
 summarise_statistic <- function(observed, simulated) {
   finite <- simulated[is.finite(simulated)]
@@ -911,18 +911,18 @@ at_or_above <- function(simulated, observed) {
 ##'   the arguments go to its print method.
 ##' @return Invisibly returns `x`.
 ##' @seealso [assess_fit()]
-##' @method print RiskMap_predictive_check
+##' @method print RiskMap_simulation_check
 ##' @export
-print.RiskMap_predictive_check <- function(x, ...) {
+print.RiskMap_simulation_check <- function(x, ...) {
   check_dots_unused(...)
-  out_print(format_predictive_check(x))
+  out_print(format_simulation_check(x))
   invisible(x)
 }
 
-##' @rdname print.RiskMap_predictive_check
-##' @method print summary.RiskMap_predictive_check
+##' @rdname print.RiskMap_simulation_check
+##' @method print summary.RiskMap_simulation_check
 ##' @export
-print.summary.RiskMap_predictive_check <- function(x, ...) {
+print.summary.RiskMap_simulation_check <- function(x, ...) {
   # Some of the columns print as a data frame.
   if (!is_whole_check_summary(x)) return(NextMethod())
   check_dots_unused(...)
@@ -934,12 +934,12 @@ print.summary.RiskMap_predictive_check <- function(x, ...) {
 # As for knit_print.RiskMap_extrapolation(), so that a document that prints
 # data frames as tables prints the summary as the console does.
 ##' @exportS3Method knitr::knit_print
-knit_print.summary.RiskMap_predictive_check <- function(x, ...) {
+knit_print.summary.RiskMap_simulation_check <- function(x, ...) {
   if (!is_whole_check_summary(x)) return(NextMethod())
   knitr::normal_print(x)
 }
 
-##' Whether a summary of a predictive check has what its print uses
+##' Whether a summary of a simulation check has what its print uses
 ##' @noRd
 is_whole_check_summary <- function(x) {
   all(c("model", "statistic", "observed", "median", "lower", "upper",
@@ -947,9 +947,9 @@ is_whole_check_summary <- function(x) {
     is.list(attr(x, "check", exact = TRUE))
 }
 
-##' The lines that print a predictive check
+##' The lines that print a simulation check
 ##' @noRd
-format_predictive_check <- function(x) {
+format_simulation_check <- function(x) {
   n_models <- length(x$family)
   setting <- paste0(
     out_count(n_models, "model"), " assessed on ", format_count(x$nsim),
@@ -961,7 +961,7 @@ format_predictive_check <- function(x) {
   drawn <- c(statistic = "the statistics", distribution = "the distribution",
              variogram = "the variogram")[drawn_types(x)]
   hint <- if (length(drawn)) {
-    c(i = paste0(out_fun("plot_predictive_check"), " draws ",
+    c(i = paste0(out_fun("plot_simulation_check"), " draws ",
                  join_words(drawn), "."))
   }
   lines <- format_check_summary(summary(x))
@@ -971,7 +971,7 @@ format_predictive_check <- function(x) {
     if (length(hint)) c("", out_bullets(hint)))
 }
 
-##' The lines of the table of a predictive check and of its notes
+##' The lines of the table of a simulation check and of its notes
 ##'
 ##' @param drawn Whether to say what is drawn instead of statistics, when the
 ##'   check has none that are numbers. The print of the check itself says what is
@@ -992,7 +992,7 @@ format_check_summary <- function(x, drawn = FALSE) {
     if (length(notes)) out_bullets(c(out_as_bullets(notes, "i"), format_check_missing(x))))
 }
 
-##' That a predictive check has no statistics that are numbers, and what is drawn
+##' That a simulation check has no statistics that are numbers, and what is drawn
 ##' instead
 ##'
 ##' Whether the check has them, and not whether a summary has rows, which a
@@ -1005,7 +1005,7 @@ format_no_statistics <- function(settings) {
   drawn <- drawn[!is.na(drawn)]
   paste0("There are no statistics that are numbers",
          if (length(drawn)) {
-           paste0(", and ", out_fun("plot_predictive_check"), " draws ",
+           paste0(", and ", out_fun("plot_simulation_check"), " draws ",
                   join_words(drawn))
          }, ".")
 }
@@ -1065,7 +1065,7 @@ check_statistic_labels <- function(statistics, settings) {
   unname(ifelse(is.na(labels), statistics, labels))
 }
 
-##' The summary of a predictive check as a table of text
+##' The summary of a simulation check as a table of text
 ##' @noRd
 check_summary_table <- function(x, digits) {
   settings <- attr(x, "check")
@@ -1091,18 +1091,18 @@ check_summary_table <- function(x, digits) {
 
 ##' @rdname to_table
 ##' @export
-to_table.RiskMap_predictive_check <- function(object, digits = 3,
+to_table.RiskMap_simulation_check <- function(object, digits = 3,
                                               col_names = NULL, ...) {
   to_table(summary(object), digits = digits, col_names = col_names, ...)
 }
 
 ##' @rdname to_table
 ##' @export
-to_table.summary.RiskMap_predictive_check <- function(object, digits = 3,
+to_table.summary.RiskMap_simulation_check <- function(object, digits = 3,
                                                       col_names = NULL, ...) {
   check_positive_integer(digits, "digits", allow_zero = TRUE)
   if (!is_whole_check_summary(object)) {
-    abort_input("{.arg object} must be the whole summary of a predictive check, not a part of it.", arg = "object")
+    abort_input("{.arg object} must be the whole summary of a simulation check, not a part of it.", arg = "object")
   }
   if (!nrow(object)) {
     abort_input(c("{.arg object} has no statistics to tabulate.", "i" = "Include some in {.arg statistics} of {.fn assess_fit}."), arg = "object")
