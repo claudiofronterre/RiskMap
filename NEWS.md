@@ -123,9 +123,11 @@ in the source repository.
   TRUE)` then scores the pooled outcome of each group of a test set, the mean
   for Gaussian models, the positives over the tested for binomial models and the
   total count for Poisson and negative binomial models, from the joint draws of
-  the group's observations. The distribution of a pooled count is exact, and the
-  calibration of the pooled outcomes has the band and the limit of a correct
-  model, simulated as for observations. `plot_cross_validation(type =
+  the group's observations. The distribution of a pooled count is that of the
+  sum of the counts given the draws, exact for binomial and negative binomial
+  counts and on the grid of one count for Poisson counts, and the calibration
+  of the pooled outcomes has the band and the limit of a correct model,
+  simulated as for observations. `plot_cross_validation(type =
   "interval")` draws the predictive interval of each group, or of each test
   observation, with its observed value, and `groups` in
   `plot_cross_validation()` can name a column of the data (#404).

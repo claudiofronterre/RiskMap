@@ -2179,7 +2179,8 @@ holds out that share of the locations of each of its groups, rounded down, at
 least one, drawn at random, so a group of one location is held out whole, and
 leave-one-out test sets take `repeats`. The test sets keep `groups`,
 `group_variable`, `fraction` and `variables`, the columns of the data, which
-test sets given as rows of the data keep too. Printing names the groups, and
+test sets given as rows of the data, or made by an earlier version, get from the
+fit in `assess_prediction()`. Printing names the groups, and
 `plot_test_sets()` maps leave-one-out test sets of whole groups as it maps
 clusters and gives the panels of other test sets of one group the name of the
 group.
@@ -2190,12 +2191,15 @@ models and the total count for Poisson and negative binomial models, and
 `scores` has a row for each model, test set and group, with `group` for `row`.
 The predictive distribution of a pooled Gaussian outcome is normal with the mean
 and the standard deviation of the joint draws of the mean of the group. That of
-a pooled count is exact given the joint draws of the means, averaged over them.
-It is Poisson for Poisson counts. For binomial and negative binomial counts the
+a pooled count is that of the sum of the counts given the joint draws of the
+means, averaged over them. It is Poisson for Poisson counts, computed as for
+one count, on a grid above 100 counts. For binomial and negative binomial counts the
 product of the probability generating functions of the counts of each draw is
 computed on the unit circle and inverted by a discrete Fourier transform, over a
 window of counts that leaves less than 10^-12 outside, from Chernoff bounds on
-the sum. A window of more than 2^22 counts fails the test set. A group of 13
+the sum, and cut at the number of trials of a binomial count, where rounding leaves
+tiny values. Both are exact to about 10^-13. A window of more than 2^22 counts
+fails the test set. A group of 13
 villages with 650 tested takes about 0.2 seconds for 2,000 draws. The CRPS of
 a binomial group is in the units of a share of positives. On the Liberia
 counties with refitted models, the scores of 45 whole counties and of 450 halves

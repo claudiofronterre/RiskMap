@@ -810,6 +810,11 @@ test_that("groups can be the name of a column of the data", {
   earlier$test_sets$variables <- NULL
   expect_input_error(plot_cross_validation(earlier, groups = "j"), "groups",
                      "earlier version")
+  # Test sets made by an earlier version get the columns of the data of the
+  # fit, so that a new assessment has them.
+  sets <- earlier$test_sets
+  expect_identical(read_test_sets(sets, gaussian_model)$variables,
+                   cross_validation$test_sets$variables)
 })
 
 test_that("plot_test_sets() maps the test sets of groups", {

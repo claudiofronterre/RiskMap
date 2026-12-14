@@ -241,9 +241,11 @@
 ##' observations of a group counts. For a Gaussian model it is normal, with the
 ##' mean and the standard deviation of the draws of the mean of the
 ##' observations. For counts it is the distribution of the sum of the counts
-##' given each draw of their means, averaged over the draws, which is exact
-##' and includes the variation of the counts around their means, as the
-##' observed outcome does.
+##' given each draw of their means, averaged over the draws, which includes
+##' the variation of the counts around their means, as the observed outcome
+##' does. It is exact for binomial and negative binomial counts. A pooled
+##' Poisson count is a Poisson count, whose distribution above 100 is computed
+##' on the grid of one count (see "Scores").
 ##'
 ##' The scores of observations are a poor guide to the predictions of areas
 ##' (Kennedy *et al.* 2023). A model whose nugget takes up the variation of a

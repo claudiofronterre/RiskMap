@@ -221,6 +221,9 @@ pooled_count_probabilities <- function(units_m, means, parameters, traits,
     }
   }
   total <- pmax(total, 0)
+  # Rounding leaves tiny values beyond the number of trials of a binomial
+  # count, where its probability is zero.
+  if (binomial) total[first + seq_along(total) - 1 > sum(units_m)] <- 0
   kept <- range(which(total > 0))
   list(first = first + kept[1L] - 1,
        probabilities = total[kept[1L]:kept[2L]] / sum(total))

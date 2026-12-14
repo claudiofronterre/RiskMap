@@ -692,6 +692,8 @@ read_test_sets <- function(test_sets, fit, call = rlang::caller_env()) {
   n_rows <- length(located$location)
   if (inherits(test_sets, "RiskMap_test_sets")) {
     check_test_set_rows(test_sets, fit, located, call)
+    # Test sets made by an earlier version don't keep the columns of the data.
+    test_sets$variables <- test_sets$variables %||% located$variables
     return(test_sets)
   }
   if (is.character(test_sets)) {

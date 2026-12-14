@@ -688,6 +688,18 @@ test_that("pooled counts have the exact distribution of their sum", {
         sum(units_m))
 })
 
+test_that("a pooled binomial count ends at its number of trials", {
+  set.seed(21)
+  traits <- family_traits("binomial")
+  for (k in 1:50) {
+    units_m <- sample(1:50, sample(1:4, 1))
+    means <- matrix(runif(length(units_m) * 50, 0.05, 0.95), length(units_m))
+    distribution <- pooled_count_distribution(0, units_m, means, list(), traits)
+    expect_lte(max(distribution$counts), sum(units_m))
+    expect_identical(count_distribution_at(distribution, sum(units_m)), 1)
+  }
+})
+
 test_that("pooled binomial counts need whole denominators", {
   expect_error(
     pooled_count_distribution(3, c(5.5, 4), matrix(0.3, 2, 3), list(),
@@ -888,7 +900,9 @@ test_that("binomial groups of one binary observation are binary outcomes", {
   fit$coords <- sf::st_coordinates(data)
   fit$ID_coords <- 1:4
   fit$D <- cbind(1, 1:4)
-  local_mocked_bindings(predict_test_set = mock_constant(0.2),
+  # Draws that differ, whose rounding is not exact.
+  set.seed(21)
+  local_mocked_bindings(predict_test_set = mock_draws(matrix(rnorm(4 * 50), 4)),
                         calibration_reference = independent_reference)
   one_each <- assess(list(probit = fit),
                      create_test_sets(fit, groups = 1:4), pool = TRUE)
@@ -935,6 +949,37 @@ test_that("the reference of pooled outcomes pools the working observations", {
   errors <- qnorm(by_observation)
   expect_equal(pooled[1, ], pnorm(colSums(errors[1:2, ]) / sqrt(2)))
   expect_equal(pooled[2, ], pnorm(colSums(errors[3:6, ]) / sqrt(4)))
+})
+
+test_that("the reference of pooled outcomes has their correlation and weights", {
+  # A working model of correlated observations, whose test observations are
+  # pooled with unequal weights.
+  n <- 8
+  covariance <- exp(-as.matrix(dist(1:n)) / 3) + diag(0.2, n)
+  working <- list(design = matrix(1, n, 1), theta = c(sigma2 = 1),
+                  free = character(), covariance = function(theta) covariance)
+  test <- 1:4
+  pool <- list(members = list(1:2, 3:4), weights = list(c(0.3, 0.7),
+                                                        c(0.5, 0.5)))
+  run <- function(pool) {
+    withr::with_seed(5, candidate_errors(
+      working, list(list(test = test, left_out = test, pool = pool)), 40,
+      n_candidates = 1L, refit = FALSE
+    ))
+  }
+  by_observation <- run(NULL)
+  pooled <- run(pool)
+  # The covariance of the errors of the test observations given the others.
+  conditional <- solve(solve(covariance)[test, test])
+  errors <- qnorm(by_observation) * sqrt(diag(conditional))
+  for (k in 1:2) {
+    rows <- pool$members[[k]]
+    weights <- pool$weights[[k]]
+    spread <- sqrt(drop(t(weights) %*% conditional[rows, rows] %*% weights))
+    expect_equal(pooled[k, ], pnorm(colSums(weights * errors[rows, ]) / spread))
+  }
+  # Without the correlation the spread would differ.
+  expect_gt(abs(conditional[1, 2]), 0.05)
 })
 
 test_that("assess_prediction() pools the outcomes of fits of every family", {
