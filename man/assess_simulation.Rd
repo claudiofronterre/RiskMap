@@ -13,8 +13,11 @@ assess_simulation(
   weights = NULL,
   boundaries = NULL,
   label = NULL,
-  objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify"),
+  objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify", if
+    (!is.null(thresholds)) "exceedance"),
   breaks = NULL,
+  thresholds = NULL,
+  probability_breaks = c(0, 0.5, 1),
   level = 0.95,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
@@ -76,10 +79,12 @@ and so on, in a column \code{"region"}.}
 \item{objective}{The measures of predictive performance, one or more of
 \code{"mse"}, the mean squared error of the predictive mean, \code{"bias"}, its mean
 error, \code{"coverage"}, the share of true values within the prediction
-intervals at \code{level} and the mean width of those intervals, and
-\code{"classify"}, the classification into the classes of \code{breaks}. By default
-every measure that the other arguments allow, so the classification only
-when \code{breaks} are given.}
+intervals at \code{level} and the mean width of those intervals,
+\code{"classify"}, the classification into the classes of \code{breaks}, and
+\code{"exceedance"}, the decisions on exceeding each of \code{thresholds} taken from
+the exceedance probability, with its Brier score. By default every measure
+that the other arguments allow, so the classification only when \code{breaks}
+are given and the decisions only when \code{thresholds} are given.}
 
 \item{breaks}{A numeric vector of at least three finite, increasing class
 boundaries for classification, as in \code{\link[=plot_prediction]{plot_prediction()}}. A class includes
@@ -87,6 +92,18 @@ its upper boundary, the lowest class also includes the first boundary, and
 values beyond the boundaries belong to the end classes, so every value has
 a class. Required if \code{objective} includes \code{"classify"}, which it does by
 default when \code{breaks} are given, and an error otherwise.}
+
+\item{thresholds}{One or more values of the target, each assessed on its
+own by \code{"exceedance"}, which they make part of the default \code{objective}.
+An error if given when \code{objective} doesn't include \code{"exceedance"}.}
+
+\item{probability_breaks}{The classes of the exceedance probability that
+give the decisions, at least three strictly increasing probabilities from
+0 to 1. A class includes its upper boundary and the lowest class also 0.
+The default, \code{c(0, 0.5, 1)}, decides for the more probable side of the
+threshold, and \code{c(0, 0.2, 0.8, 1)} leaves the units with a probability
+between 0.2 and 0.8 undecided. Used only when \code{objective} includes
+\code{"exceedance"}, and an error if given otherwise.}
 
 \item{level}{Number strictly between zero and one giving the probability
 covered by the prediction intervals, as in \code{\link[=predict.RiskMap]{predict.RiskMap()}}. Used only
@@ -109,8 +126,12 @@ A list of class \code{RiskMap_assess_simulation}:
 \item{objective}{One element per requested \code{spatial_scale}
 (\code{"location"} and/or \code{"area"}). Each holds, for the measures of
 \code{objective}, the matrices \code{mse}, \code{bias}, \code{coverage} and \code{width}, with one
-row per model and one column per simulation, and \code{classify}, the
-classification metrics of each model and simulation.}
+row per model and one column per simulation, \code{classify}, with, for each
+model, the classification metrics of each simulation and \code{counts}, an
+array of the counts of the true and predicted classes by simulation, and
+\code{exceedance}, with, for each threshold, \code{counts}, an array of the counts
+of the units by model, true side of the threshold, decided class and
+simulation, and \code{brier}, the Brier scores of each model and simulation.}
 \item{fits}{A data frame with one row per model and simulation, giving
 the \code{status} of the fit (\code{"ok"} or \code{"failed"}), the error \code{message} of a
 failed fit and any \code{warnings}. A fit with a warning, such as one that found
@@ -124,6 +145,18 @@ spatial scale.}
 \item{level}{The level of the prediction intervals, when \code{objective}
 includes \code{"coverage"}.}
 \item{weights}{The name of the column of weights, when given.}
+\item{probability_breaks}{The classes of the exceedance probability,
+with \code{"exceedance"}.}
+\item{areas}{When areas are assessed, a data frame with one row per
+model, simulation with a result and area, giving the \code{area} (its
+\code{label}), its true target (\code{truth}), the predictive mean, and, with
+\code{"coverage"}, the limits \code{lower} and \code{upper} of the prediction interval
+and, with \code{"classify"}, the classes \code{true_class} and
+\code{predicted_class}.}
+\item{area_decisions}{When areas are assessed with \code{"exceedance"}, a data
+frame with one row per model, simulation with a result, area and
+threshold, giving the \code{exceedance} probability, whether the truth is
+\code{above} the threshold and the \code{decided} class of the probability.}
 }
 }
 \description{
@@ -161,6 +194,14 @@ A bias near zero can hide errors of opposite sign, and intervals that are
 too wide also cover, so bias goes with the mean squared error and coverage
 with width. \link[=summary.RiskMap_assess_simulation]{summary()} averages each
 measure over the simulations.
+
+For the decisions on exceeding a threshold \eqn{t}, the exceedance
+probability of a unit is the share of its predictive draws above \eqn{t},
+and the decision is the class of that probability in \code{probability_breaks}.
+Each simulation keeps the counts of the units by their true side of
+\eqn{t} and their decision, and the Brier score, the mean squared
+difference between the exceedance probability and 1 for a unit truly above
+or 0 for one below, which scores the probabilities without any cut-off.
 
 For classification, the true class of a location or area is the class of its
 true target, and the predicted class is the most probable one, which holds

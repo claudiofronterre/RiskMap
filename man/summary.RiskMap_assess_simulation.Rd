@@ -27,11 +27,18 @@ squared error is also given as its root (\code{rmse} and \code{rmse_se}).
 each model other than the reference, the number of simulations where both
 have a result (\code{n}), and the average difference from the reference of
 each measure with its standard error.
-\item \code{classify}: for each model, \code{classify_res}, the average sensitivity,
-specificity, PPV, NPV and CC by category across simulations, \code{n_valid},
-the number of simulations with a defined value of each metric, \code{n_sim},
-and \code{cc_summary}, the mean, standard deviation and 2.5\% and 97.5\%
-quantiles of the overall proportion of correct classification.
+\item \code{classify}: for each model, \code{metrics}, a data frame with the
+sensitivity, specificity, PPV and NPV of each class with their standard
+errors, \code{correct}, the share of units classified correctly with its
+standard error, and \code{n}, the number of simulations with a result.
+\item \code{exceedance}: for each threshold, its value (\code{threshold}), \code{brier}, the
+average Brier score of each model with its Monte Carlo standard error,
+\code{brier_differences}, the differences from the reference, \code{decisions}, a
+data frame with, for each model, true side of the threshold and decided
+class, the number of units (\code{count}) and their \code{share} among the units on
+that side with its standard error (\code{se}), and \code{truly_above}, with, for
+each model and decided class, the number of units given that decision and
+the share of them truly above.
 }
 
 It also holds \code{reference}, \code{n_sim}, the number of simulations, \code{n_units},
@@ -68,4 +75,14 @@ coverage only gives the direction in which the model differs from the
 reference. The better bias is the one nearer zero, and the better coverage
 the one nearer \code{level}, so that a model with a bias of 0.01 against -0.02
 has a positive difference and is still the less biased.
+
+The tables of decisions and of the classification are pooled over the
+simulations. The share of the units truly on one side of a threshold that
+are given a decision is the number of those units over all simulations
+divided by the number of units on that side, and the sensitivity, the
+specificity, the PPV and the NPV of a class are pooled in the same way. The
+standard error of such a share is that of a ratio estimator, which treats
+the simulations as independent clusters. Unlike an average of the shares of
+the simulations, a pooled share leaves out no simulation where a share is
+undefined, such as one where no unit is given a decision.
 }

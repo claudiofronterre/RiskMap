@@ -248,6 +248,37 @@
         model. Their standard errors, in brackets, treat the observations as
         independent.
 
+# decisions on exceeding a threshold are pooled over the simulations
+
+    Code
+      print(summary(assessment))
+    Output
+      -- Results of the simulation study ---------------------------------------------
+      3 simulations. Each value is an average over the simulations, with its Monte
+      Carlo standard error in brackets.
+      
+      -- Areas (20) ------------------------------------------------------------------
+      
+      Decisions on exceeding 0.2
+      The exceedance probability P(T > 0.2) is divided at 0.2 and 0.8. The Brier
+      score measures its error, and the tables give, of the units truly on each side
+      of 0.2, the share given each decision, pooled over the simulations.
+       Model     Brier score Difference from a
+           a 0.1000 (0.0115)                  
+           b 0.0950 (0.0050)  -0.0150 (0.0050)
+      
+      a
+           Truth Decided below    Uncertain Decided above
+       Below 0.2   82.8% (3.8)  13.8% (3.9)    3.4% (3.4)
+       Above 0.2    6.2% (6.5) 43.8% (18.7)  50.0% (24.8)
+      Of those decided above, 88.9% (10.7) are truly above.
+      
+      b
+           Truth Decided below    Uncertain Decided above
+       Below 0.2   85.0% (5.0)  15.0% (5.0)    0.0% (0.0)
+       Above 0.2  10.0% (10.0) 30.0% (10.0)   60.0% (0.0)
+      Of those decided above, 100.0% (0.0) are truly above.
+
 # summary() of an assessment gives paired differences from the reference
 
     Code
@@ -284,18 +315,14 @@
        Model            RMSE
        model 0.3873 (0.0387)
       
+      The classification is pooled over the simulations, with standard errors in
+      brackets.
+      
       Classification by model
-      Averages over the simulations by category
-        Class Sensitivity Specificity PPV  NPV   CC
-      1   low         0.6         0.8 0.6 0.90 0.75
-      2  high         0.5         0.7 0.5 0.85 0.75
-      Valid simulations by category and metric, of 2
-        Class Sensitivity Specificity PPV NPV CC
-      1   low           2           2   2   2  2
-      2  high           2           2   2   2  2
-      Proportion of correct classification across categories
-        Mean 0.750, SD 0.071 and 95% simulation interval 0.702 to 0.798, from 2 of 2
-        simulations.
+       Class  Sensitivity  Specificity          PPV          NPV
+         low 88.9% (12.3)  72.7% (6.6) 72.7% (11.6)  88.9% (9.9)
+        high  72.7% (6.6) 88.9% (12.3)  88.9% (9.9) 72.7% (11.6)
+      Correctly classified, 80.0% (10.0).
 
 # print.summary.RiskMap_assess_simulation labels each spatial scale
 
@@ -311,34 +338,26 @@
        Model            RMSE
        model 0.3873 (0.0387)
       
+      The classification is pooled over the simulations, with standard errors in
+      brackets.
+      
       Classification by model
-      Averages over the simulations by category
-        Class Sensitivity Specificity PPV  NPV   CC
-      1   low         0.6         0.8 0.6 0.90 0.75
-      2  high         0.5         0.7 0.5 0.85 0.75
-      Valid simulations by category and metric, of 2
-        Class Sensitivity Specificity PPV NPV CC
-      1   low           2           2   2   2  2
-      2  high           2           2   2   2  2
-      Proportion of correct classification across categories
-        Mean 0.750, SD 0.071 and 95% simulation interval 0.702 to 0.798, from 2 of 2
-        simulations.
+       Class  Sensitivity  Specificity          PPV          NPV
+         low 88.9% (12.3)  72.7% (6.6) 72.7% (11.6)  88.9% (9.9)
+        high  72.7% (6.6) 88.9% (12.3)  88.9% (9.9) 72.7% (11.6)
+      Correctly classified, 80.0% (10.0).
       
       -- Areas -----------------------------------------------------------------------
       
        Model            RMSE
        model 0.3873 (0.0387)
       
+      The classification is pooled over the simulations, with standard errors in
+      brackets.
+      
       Classification by model
-      Averages over the simulations by category
-        Class Sensitivity Specificity PPV  NPV   CC
-      1   low         0.6         0.8 0.6 0.90 0.75
-      2  high         0.5         0.7 0.5 0.85 0.75
-      Valid simulations by category and metric, of 2
-        Class Sensitivity Specificity PPV NPV CC
-      1   low           2           2   2   2  2
-      2  high           2           2   2   2  2
-      Proportion of correct classification across categories
-        Mean 0.750, SD 0.071 and 95% simulation interval 0.702 to 0.798, from 2 of 2
-        simulations.
+       Class  Sensitivity  Specificity          PPV          NPV
+         low 88.9% (12.3)  72.7% (6.6) 72.7% (11.6)  88.9% (9.9)
+        high  72.7% (6.6) 88.9% (12.3)  88.9% (9.9) 72.7% (11.6)
+      Correctly classified, 80.0% (10.0).
 

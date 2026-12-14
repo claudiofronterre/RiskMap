@@ -130,6 +130,11 @@ in the source repository.
   in `predict()`, so a cell of a grid from `create_grid()` counts by its share
   within each area, `weights` weights them, for example by population, and
   overlapping polygons stop (#435).
+- `assess_simulation()` assesses decisions on exceeding `thresholds`, taken
+  from the exceedance probability in the classes of `probability_breaks`, with
+  their Brier score, and keeps the values of each area in `areas` and
+  `area_decisions`. `summary()` pools the decision tables and the
+  classification over the simulations, with their standard errors (#437).
 
 ### Plots, printing and messages
 

@@ -2281,6 +2281,33 @@ and their `colour` argument changes it.
   `predict()`, where the blocks were the single areas. Each prediction then
   factorises the covariance matrix of all the cells, which for about 4,000
   cells took about 5 seconds.
+- `assess_simulation()` takes `"exceedance"` in `objective`, with `thresholds`
+  and `probability_breaks` (#437). For each threshold, the exceedance
+  probability of a unit is the share of its draws above it, and the decision
+  is the class of that probability in `probability_breaks`, `c(0, 0.5, 1)` by
+  default, the more probable side, where `c(0, 0.2, 0.8, 1)` leaves the units
+  between 0.2 and 0.8 undecided. Each simulation keeps the counts of the units
+  by true side and decision and the Brier score of the probabilities, in
+  `objective$<scale>$exceedance`. The default of `objective` adds
+  `"exceedance"` when `thresholds` are given. `thresholds` and
+  `probability_breaks` with an `objective` without `"exceedance"` stop. When
+  areas are assessed, the result keeps `areas`, with the truth, mean, interval
+  limits and classes of each model, simulation and area, and, with
+  `"exceedance"`, `area_decisions`, with the exceedance probability, true side
+  and decision of each area and threshold. The classification keeps the
+  counts of the true and predicted classes of each simulation in `counts`.
+  `summary()` pools the decisions and the classification over the
+  simulations, the share of the units on a true side given each decision, of
+  the units given a decision those truly above, and the sensitivity,
+  specificity, PPV and NPV of each class and the share classified correctly,
+  each with the standard error of a ratio estimator. It averaged the rates of
+  the simulations, `classify_res` with `n_valid` and `cc_summary`, which left
+  out the simulations where a rate was undefined, such as those where no unit
+  was predicted in a class, and biased the averages when that was common. An
+  assessment made before the counts were kept stops `summary()` with a message
+  to run `assess_simulation()` again. The Brier score of each threshold is
+  given with its Monte Carlo standard error and its differences from the
+  reference.
 - In the classification of `assess_simulation()` the lowest class includes the
   first break and values beyond the breaks belong to the end classes, for the
   truth and for the draws, as in the maps of `plot_prediction()`. A true value

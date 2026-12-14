@@ -3242,16 +3242,28 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' @param objective The measures of predictive performance, one or more of
 ##'   `"mse"`, the mean squared error of the predictive mean, `"bias"`, its mean
 ##'   error, `"coverage"`, the share of true values within the prediction
-##'   intervals at `level` and the mean width of those intervals, and
-##'   `"classify"`, the classification into the classes of `breaks`. By default
-##'   every measure that the other arguments allow, so the classification only
-##'   when `breaks` are given.
+##'   intervals at `level` and the mean width of those intervals,
+##'   `"classify"`, the classification into the classes of `breaks`, and
+##'   `"exceedance"`, the decisions on exceeding each of `thresholds` taken from
+##'   the exceedance probability, with its Brier score. By default every measure
+##'   that the other arguments allow, so the classification only when `breaks`
+##'   are given and the decisions only when `thresholds` are given.
 ##' @param breaks A numeric vector of at least three finite, increasing class
 ##'   boundaries for classification, as in [plot_prediction()]. A class includes
 ##'   its upper boundary, the lowest class also includes the first boundary, and
 ##'   values beyond the boundaries belong to the end classes, so every value has
 ##'   a class. Required if `objective` includes `"classify"`, which it does by
 ##'   default when `breaks` are given, and an error otherwise.
+##' @param thresholds One or more values of the target, each assessed on its
+##'   own by `"exceedance"`, which they make part of the default `objective`.
+##'   An error if given when `objective` doesn't include `"exceedance"`.
+##' @param probability_breaks The classes of the exceedance probability that
+##'   give the decisions, at least three strictly increasing probabilities from
+##'   0 to 1. A class includes its upper boundary and the lowest class also 0.
+##'   The default, `c(0, 0.5, 1)`, decides for the more probable side of the
+##'   threshold, and `c(0, 0.2, 0.8, 1)` leaves the units with a probability
+##'   between 0.2 and 0.8 undecided. Used only when `objective` includes
+##'   `"exceedance"`, and an error if given otherwise.
 ##' @param level Number strictly between zero and one giving the probability
 ##'   covered by the prediction intervals, as in [predict.RiskMap()]. Used only
 ##'   when `objective` includes `"coverage"`, and an error if given otherwise.
@@ -3269,8 +3281,12 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##'   \item{objective}{One element per requested `spatial_scale`
 ##'   (`"location"` and/or `"area"`). Each holds, for the measures of
 ##'   `objective`, the matrices `mse`, `bias`, `coverage` and `width`, with one
-##'   row per model and one column per simulation, and `classify`, the
-##'   classification metrics of each model and simulation.}
+##'   row per model and one column per simulation, `classify`, with, for each
+##'   model, the classification metrics of each simulation and `counts`, an
+##'   array of the counts of the true and predicted classes by simulation, and
+##'   `exceedance`, with, for each threshold, `counts`, an array of the counts
+##'   of the units by model, true side of the threshold, decided class and
+##'   simulation, and `brier`, the Brier scores of each model and simulation.}
 ##'   \item{fits}{A data frame with one row per model and simulation, giving
 ##'   the `status` of the fit (`"ok"` or `"failed"`), the error `message` of a
 ##'   failed fit and any `warnings`. A fit with a warning, such as one that found
@@ -3284,6 +3300,18 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##'   \item{level}{The level of the prediction intervals, when `objective`
 ##'   includes `"coverage"`.}
 ##'   \item{weights}{The name of the column of weights, when given.}
+##'   \item{probability_breaks}{The classes of the exceedance probability,
+##'   with `"exceedance"`.}
+##'   \item{areas}{When areas are assessed, a data frame with one row per
+##'   model, simulation with a result and area, giving the `area` (its
+##'   `label`), its true target (`truth`), the predictive mean, and, with
+##'   `"coverage"`, the limits `lower` and `upper` of the prediction interval
+##'   and, with `"classify"`, the classes `true_class` and
+##'   `predicted_class`.}
+##'   \item{area_decisions}{When areas are assessed with `"exceedance"`, a data
+##'   frame with one row per model, simulation with a result, area and
+##'   threshold, giving the `exceedance` probability, whether the truth is
+##'   `above` the threshold and the `decided` class of the probability.}
 ##' }
 ##'
 ##' @details
@@ -3318,6 +3346,14 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' too wide also cover, so bias goes with the mean squared error and coverage
 ##' with width. [summary()][summary.RiskMap_assess_simulation()] averages each
 ##' measure over the simulations.
+##'
+##' For the decisions on exceeding a threshold \eqn{t}, the exceedance
+##' probability of a unit is the share of its predictive draws above \eqn{t},
+##' and the decision is the class of that probability in `probability_breaks`.
+##' Each simulation keeps the counts of the units by their true side of
+##' \eqn{t} and their decision, and the Brier score, the mean squared
+##' difference between the exceedance probability and 1 for a unit truly above
+##' or 0 for one below, which scores the probabilities without any cut-off.
 ##'
 ##' For classification, the true class of a location or area is the class of its
 ##' true target, and the predicted class is the most probable one, which holds
@@ -3399,8 +3435,12 @@ assess_simulation <- function(simulation,
                               boundaries = NULL,
                               label = NULL,
                               objective = c("mse", "bias", "coverage",
-                                            if (!is.null(breaks)) "classify"),
+                                            if (!is.null(breaks)) "classify",
+                                            if (!is.null(thresholds))
+                                              "exceedance"),
                               breaks = NULL,
+                              thresholds = NULL,
+                              probability_breaks = c(0, 0.5, 1),
                               level = 0.95,
                               control_mcmc = set_control_mcmc(),
                               seed = NULL,
@@ -3412,7 +3452,7 @@ assess_simulation <- function(simulation,
   if (!inherits(simulation, "RiskMap_simulation")) {
     abort_input("{.arg simulation} must be made by {.fn simulate_glgpm}, not {.obj_type_friendly {simulation}}.", arg = "simulation")
   }
-  objectives <- c("mse", "bias", "coverage", "classify")
+  objectives <- c("mse", "bias", "coverage", "classify", "exceedance")
   if (!is.character(objective) || length(objective) == 0 ||
       anyNA(objective) || anyDuplicated(objective) ||
       !all(objective %in% objectives)) {
@@ -3431,6 +3471,7 @@ assess_simulation <- function(simulation,
   want_mse <- "mse" %in% objective
   want_classify <- "classify" %in% objective
   want_coverage <- "coverage" %in% objective
+  want_exceedance <- "exceedance" %in% objective
   # The measures kept as a matrix of models by simulations, in this order.
   measures <- c(intersect(c("mse", "bias", "coverage"), objective),
                 if (want_coverage) "width")
@@ -3439,6 +3480,27 @@ assess_simulation <- function(simulation,
   }
   if (!missing(level) && !want_coverage) {
     abort_input("{.arg level} is used only when {.arg objective} includes {.val coverage}.", arg = "level")
+  }
+  if (!is.null(thresholds) && !want_exceedance) {
+    abort_input("{.arg thresholds} is used only when {.arg objective} includes {.val exceedance}.", arg = "thresholds")
+  }
+  if (!missing(probability_breaks) && !want_exceedance) {
+    abort_input("{.arg probability_breaks} is used only when {.arg objective} includes {.val exceedance}.", arg = "probability_breaks")
+  }
+  if (want_exceedance) {
+    if (is.null(thresholds)) {
+      abort_input("{.arg thresholds} must be given when {.arg objective} includes {.val exceedance}.", arg = "thresholds")
+    }
+    if (!is.numeric(thresholds) || !length(thresholds) || anyNA(thresholds) ||
+        any(!is.finite(thresholds)) || anyDuplicated(thresholds)) {
+      abort_input("{.arg thresholds} must be one or more distinct finite numbers.", arg = "thresholds")
+    }
+    if (!is.numeric(probability_breaks) || length(probability_breaks) < 3L ||
+        anyNA(probability_breaks) || any(diff(probability_breaks) <= 0) ||
+        probability_breaks[1L] != 0 ||
+        probability_breaks[length(probability_breaks)] != 1) {
+      abort_input("{.arg probability_breaks} must be at least three strictly increasing probabilities, from 0 to 1.", arg = "probability_breaks")
+    }
   }
   check_range(level, min = 0, max = 1, allow_equal = FALSE, arg = "level")
 
@@ -3647,6 +3709,15 @@ assess_simulation <- function(simulation,
                               breaks[-1], "]")
     categories_class <- factor(category_labels, levels = category_labels)
   }
+  if (want_exceedance) {
+    # The lowest class of the exceedance probability includes 0.
+    n_decisions <- length(probability_breaks) - 1L
+    decision_labels <- paste0(c("[", rep("(", n_decisions - 1L)),
+                              utils::head(probability_breaks, -1), ",",
+                              probability_breaks[-1], "]")
+    sides <- c("below", "above")
+  }
+  simulation_names <- paste0("sim_", seq_len(n_sim))
 
   true_target_grid_sim <- apply_target(
     sims$mean_sim, "the simulated true surface"
@@ -3707,7 +3778,30 @@ assess_simulation <- function(simulation,
             )
         }
         store$classify[[model_names[i]]]$CC <- rep(NA, n_sim)
+        store$classify[[model_names[i]]]$counts <- array(
+          NA_integer_, c(nlevels(categories_class), nlevels(categories_class),
+                         n_sim),
+          dimnames = list(truth = levels(categories_class),
+                          predicted = levels(categories_class),
+                          simulation = simulation_names)
+        )
       }
+    }
+    if (want_exceedance) {
+      store$exceedance <- lapply(thresholds, function(threshold) {
+        list(
+          threshold = threshold,
+          counts = array(
+            NA_integer_, c(n_models, 2L, n_decisions, n_sim),
+            dimnames = list(model = model_names, truth = sides,
+                            decided = decision_labels,
+                            simulation = simulation_names)
+          ),
+          brier = matrix(NA_real_, n_models, n_sim,
+                         dimnames = list(model_names, simulation_names))
+        )
+      })
+      names(store$exceedance) <- as.character(thresholds)
     }
     store
   }
@@ -3719,9 +3813,9 @@ assess_simulation <- function(simulation,
   # Scores of one model on one simulation at one spatial scale. The
   # classification keeps every category in the confusion matrix, including
   # categories absent from this simulation.
-  score_targets <- function(true_vals, samples) {
+  score_targets <- function(true_vals, samples, keep_units = FALSE) {
     scores <- list()
-    if (length(measures)) {
+    if (length(measures) || keep_units) {
       # The mean and the interval limits of predict.RiskMap().
       summaries <- prediction_row_summaries(
         samples, c("mean", if (want_coverage) c("lower", "upper")), level
@@ -3740,6 +3834,25 @@ assess_simulation <- function(simulation,
         true_vals, samples, breaks, levels(categories_class)
       )
     }
+    if (want_exceedance) {
+      # The share of the draws above each threshold, its class in
+      # `probability_breaks` and whether the truth is above.
+      scores$exceedance <- lapply(thresholds, function(threshold) {
+        probability <- rowMeans(samples > threshold)
+        above <- true_vals > threshold
+        decided <- simulation_class(probability, probability_breaks)
+        counts <- table(factor(above, c(FALSE, TRUE)),
+                        factor(decided, seq_len(n_decisions)))
+        list(probability = probability, decided = decided,
+             counts = matrix(as.integer(counts), 2L),
+             brier = mean((probability - above)^2))
+      })
+    }
+    # The values of each unit, which the tables of areas give.
+    if (keep_units) {
+      scores$units <- summaries
+      if (want_classify) scores$units$predicted <- scores$classify$predicted
+    }
     scores
   }
 
@@ -3748,6 +3861,11 @@ assess_simulation <- function(simulation,
     if (want_classify) {
       store$classify[[model_names[i]]]$by_cat[[j]] <- scores$classify$by_cat
       store$classify[[model_names[i]]]$CC[j] <- scores$classify$overall_cc
+      store$classify[[model_names[i]]]$counts[, , j] <- scores$classify$counts
+    }
+    for (k in seq_along(scores$exceedance)) {
+      store$exceedance[[k]]$counts[i, , , j] <- scores$exceedance[[k]]$counts
+      store$exceedance[[k]]$brier[i, j] <- scores$exceedance[[k]]$brier
     }
     store
   }
@@ -3810,7 +3928,8 @@ assess_simulation <- function(simulation,
       }
       if (want_area) {
         scores$area <- score_targets(true_target_area_sim[areas, j],
-                                     summarise_areas(target_ij, context))
+                                     summarise_areas(target_ij, context),
+                                     keep_units = TRUE)
       }
       scores
     }, warning = function(w) {
@@ -3894,6 +4013,58 @@ assess_simulation <- function(simulation,
     if(want_grid) out$objective$location$classify$Class <- categories_class
     if(want_area) out$objective$area$classify$Class <- categories_class
   }
+  if (want_area) {
+    # One row per model, simulation and area, and per threshold for the
+    # decisions, the models first.
+    pairs <- expand.grid(j = seq_len(n_sim), i = seq_len(n_models))
+    pairs <- pairs[vapply(seq_len(nrow(pairs)), function(k) {
+      identical(results[[pairs$j[k]]][[pairs$i[k]]]$status, "ok")
+    }, logical(1)), , drop = FALSE]
+    area_names <- names_reg[areas]
+    area_table <- function(i, j) {
+      units <- results[[j]][[i]]$area$units
+      truth <- true_target_area_sim[areas, j]
+      table <- data.frame(model = rep(model_names[i], length(areas)),
+                          simulation = j, area = area_names, truth = truth,
+                          mean = units$mean)
+      if (want_coverage) {
+        table$lower <- units$lower
+        table$upper <- units$upper
+      }
+      if (want_classify) {
+        classes <- levels(categories_class)
+        table$true_class <- factor(classes[simulation_class(truth, breaks)],
+                                   levels = classes)
+        table$predicted_class <- units$predicted
+      }
+      table
+    }
+    decision_table <- function(i, j) {
+      exceedance <- results[[j]][[i]]$area$exceedance
+      truth <- true_target_area_sim[areas, j]
+      do.call(rbind, lapply(seq_along(thresholds), function(k) {
+        data.frame(model = rep(model_names[i], length(areas)),
+                   simulation = j, area = area_names,
+                   threshold = thresholds[k],
+                   exceedance = exceedance[[k]]$probability,
+                   above = truth > thresholds[k],
+                   decided = factor(decision_labels[exceedance[[k]]$decided],
+                                    levels = decision_labels))
+      }))
+    }
+    bind_rows <- function(make) {
+      rows <- lapply(seq_len(nrow(pairs)), function(k) {
+        make(pairs$i[k], pairs$j[k])
+      })
+      # Without a successful fit there is no table.
+      if (!length(rows)) return(NULL)
+      table <- do.call(rbind, rows)
+      row.names(table) <- NULL
+      table
+    }
+    out$areas <- bind_rows(area_table)
+    if (want_exceedance) out$area_decisions <- bind_rows(decision_table)
+  }
   out$fits <- fits
   out$estimates <- estimates
   out$n_sim <- n_sim
@@ -3901,6 +4072,7 @@ assess_simulation <- function(simulation,
   out$n_units <- c(location = nrow(grid),
                    area = if (want_area) length(areas))[spatial_scale]
   if (want_coverage) out$level <- level
+  if (want_exceedance) out$probability_breaks <- probability_breaks
   out$weights <- weights
   class(out) <- "RiskMap_assess_simulation"
   stamp_version(out)
@@ -4140,7 +4312,9 @@ simulation_classification_metrics <- function(true_values, samples, breaks, labe
   })
 
   list(by_cat = do.call(rbind, by_category),
-       overall_cc = mean(true_class == predicted_class))
+       overall_cc = mean(true_class == predicted_class),
+       counts = matrix(as.integer(confusion), nrow(confusion)),
+       predicted = predicted_class)
 }
 
 ##' @title Print an Assessment of Simulations
@@ -4163,9 +4337,14 @@ print.RiskMap_assess_simulation <- function(x, ...) {
   n_models <- length(model_names)
   objectives <- setdiff(unique(unlist(lapply(x$objective, names))), "width")
   level <- if (is.numeric(x$level)) paste0(format(100 * x$level), "% ") else ""
+  thresholds <- if (length(x$objective)) names(x$objective[[1L]]$exceedance)
   objective_names <- c(mse = "mean squared error", bias = "bias",
                        coverage = paste0("coverage of ", level, "intervals"),
-                       classify = "classification")
+                       classify = "classification",
+                       exceedance = paste(
+                         "decisions on exceeding",
+                         cli::ansi_collapse(thresholds, last = " and ")
+                       ))
   objectives <- ifelse(objectives %in% names(objective_names),
                        objective_names[objectives], objectives)
   n_units <- x$n_units %||% c(location = NA, area = NA)
@@ -4244,6 +4423,16 @@ print.RiskMap_assess_simulation <- function(x, ...) {
 ##' the one nearer `level`, so that a model with a bias of 0.01 against -0.02
 ##' has a positive difference and is still the less biased.
 ##'
+##' The tables of decisions and of the classification are pooled over the
+##' simulations. The share of the units truly on one side of a threshold that
+##' are given a decision is the number of those units over all simulations
+##' divided by the number of units on that side, and the sensitivity, the
+##' specificity, the PPV and the NPV of a class are pooled in the same way. The
+##' standard error of such a share is that of a ratio estimator, which treats
+##' the simulations as independent clusters. Unlike an average of the shares of
+##' the simulations, a pooled share leaves out no simulation where a share is
+##' undefined, such as one where no unit is given a decision.
+##'
 ##' @return A list of class `summary.RiskMap_assess_simulation` with one
 ##' element per assessed spatial scale (`location` and/or `area`), each holding:
 ##' - `measures`: a data frame with, for each model, the number of simulations
@@ -4254,11 +4443,18 @@ print.RiskMap_assess_simulation <- function(x, ...) {
 ##'   each model other than the reference, the number of simulations where both
 ##'   have a result (`n`), and the average difference from the reference of
 ##'   each measure with its standard error.
-##' - `classify`: for each model, `classify_res`, the average sensitivity,
-##'   specificity, PPV, NPV and CC by category across simulations, `n_valid`,
-##'   the number of simulations with a defined value of each metric, `n_sim`,
-##'   and `cc_summary`, the mean, standard deviation and 2.5% and 97.5%
-##'   quantiles of the overall proportion of correct classification.
+##' - `classify`: for each model, `metrics`, a data frame with the
+##'   sensitivity, specificity, PPV and NPV of each class with their standard
+##'   errors, `correct`, the share of units classified correctly with its
+##'   standard error, and `n`, the number of simulations with a result.
+##' - `exceedance`: for each threshold, its value (`threshold`), `brier`, the
+##'   average Brier score of each model with its Monte Carlo standard error,
+##'   `brier_differences`, the differences from the reference, `decisions`, a
+##'   data frame with, for each model, true side of the threshold and decided
+##'   class, the number of units (`count`) and their `share` among the units on
+##'   that side with its standard error (`se`), and `truly_above`, with, for
+##'   each model and decided class, the number of units given that decision and
+##'   the share of them truly above.
 ##'
 ##' It also holds `reference`, `n_sim`, the number of simulations, `n_units`,
 ##' the number of locations and of areas assessed, `level`, the level of the
@@ -4314,6 +4510,9 @@ assessed_model_names <- function(object) {
   if (!is.null(object$fits)) return(unique(object$fits$model))
   for (results in object$objective) {
     for (values in results) if (is.matrix(values)) return(rownames(values))
+    if (!is.null(results$exceedance)) {
+      return(rownames(results$exceedance[[1L]]$brier))
+    }
     if (!is.null(results$classify)) {
       return(setdiff(names(results$classify), "Class"))
     }
@@ -4348,44 +4547,139 @@ summarise_objective <- function(objective, reference = NULL) {
     }
   }
 
-  # Check for "classify" in objective
   if ("classify" %in% names(objective)) {
-    classify_data <- objective$classify
-
-    name_models <- setdiff(names(classify_data), "Class")
-    results$classify <- list()
-    for(model_name in name_models) {
-      model_data <- classify_data[[model_name]]
-      n_sim <- length(model_data$by_cat)
-      metric_names <- setdiff(names(model_data$by_cat[[1]]), "Class")
-      classes <- model_data$by_cat[[1]]$Class
-      metric_array <- array(
-        NA_real_,
-        dim = c(length(classes), length(metric_names), n_sim),
-        dimnames = list(classes, metric_names, paste0("sim_", seq_len(n_sim)))
-      )
-      for(j in seq_len(n_sim)) {
-        current <- model_data$by_cat[[j]]
-        row_index <- match(classes, current$Class)
-        metric_array[, , j] <- as.matrix(current[row_index, metric_names, drop = FALSE])
+    name_models <- setdiff(names(objective$classify), "Class")
+    results$classify <- lapply(setNames(nm = name_models), function(model) {
+      counts <- objective$classify[[model]]$counts
+      if (is.null(counts)) {
+        abort_input(c("The classification in {.arg object} was assessed by an earlier version of RiskMap, which kept no counts of the classes.", "i" = "Run {.fn assess_simulation} again."), arg = "object")
       }
-      metric_mean <- apply(metric_array, c(1, 2), finite_mean)
-      metric_n_valid <- apply(is.finite(metric_array), c(1, 2), sum)
-      classify_res <- data.frame(Class = classes, metric_mean,
-                                 check.names = FALSE, row.names = NULL)
-      n_valid <- data.frame(Class = classes, metric_n_valid,
-                            check.names = FALSE, row.names = NULL)
+      summarise_classification(counts)
+    })
+  }
 
-      results$classify[[model_name]] <- list(
-        classify_res = classify_res,
-        n_valid = n_valid,
-        n_sim = n_sim,
-        cc_summary = summarize_simulation_metric(model_data$CC, n_sim)
-      )
-    }
+  if ("exceedance" %in% names(objective)) {
+    results$exceedance <- lapply(objective$exceedance, function(entry) {
+      summarise_exceedance(entry, reference)
+    })
   }
 
   results
+}
+
+##' A share pooled over the simulations, with its standard error
+##'
+##' The ratio of the totals over the simulations with a result, with the
+##' standard error of a ratio estimator that treats the simulations as
+##' independent clusters.
+##'
+##' @param numerator,denominator The counts of each simulation.
+##' @return A vector of the `share` and its `se`.
+##' @noRd
+pooled_share <- function(numerator, denominator) {
+  keep <- is.finite(numerator) & is.finite(denominator)
+  y <- numerator[keep]
+  x <- denominator[keep]
+  n <- length(x)
+  if (!n || sum(x) <= 0) return(c(share = NA_real_, se = NA_real_))
+  share <- sum(y) / sum(x)
+  se <- if (n >= 2L) {
+    sqrt(sum((y - share * x)^2) / (n * (n - 1L))) / mean(x)
+  } else {
+    NA_real_
+  }
+  c(share = share, se = se)
+}
+
+##' The classification of one model pooled over the simulations
+##'
+##' @param counts The counts of the true and predicted classes of each
+##'   simulation, missing for a simulation without a result.
+##' @return A list of `metrics`, the sensitivity, specificity, PPV and NPV of
+##'   each class with their standard errors, `correct`, the share of units
+##'   classified correctly with its standard error, and `n`, the number of
+##'   simulations with a result.
+##' @noRd
+summarise_classification <- function(counts) {
+  classes <- dimnames(counts)[[1L]]
+  total <- apply(counts, 3L, sum)
+  metrics <- lapply(seq_along(classes), function(k) {
+    true_positive <- counts[k, k, ]
+    false_negative <- apply(counts[k, , , drop = FALSE], 3L, sum) -
+      true_positive
+    false_positive <- apply(counts[, k, , drop = FALSE], 3L, sum) -
+      true_positive
+    true_negative <- total - true_positive - false_negative - false_positive
+    shares <- rbind(
+      Sensitivity = pooled_share(true_positive, true_positive + false_negative),
+      Specificity = pooled_share(true_negative, true_negative + false_positive),
+      PPV = pooled_share(true_positive, true_positive + false_positive),
+      NPV = pooled_share(true_negative, true_negative + false_negative)
+    )
+    row <- data.frame(Class = classes[k])
+    for (metric in rownames(shares)) {
+      row[[metric]] <- shares[metric, "share"]
+      row[[paste0(metric, "_se")]] <- shares[metric, "se"]
+    }
+    row
+  })
+  correct <- apply(counts, 3L, function(x) sum(diag(x)))
+  list(metrics = do.call(rbind, metrics),
+       correct = pooled_share(correct, total),
+       n = sum(is.finite(total)))
+}
+
+##' The decisions on exceeding one threshold, pooled over the simulations
+##'
+##' @param entry The element of `exceedance` of one threshold, with its
+##'   `counts` by model, true side, decided class and simulation and its
+##'   `brier` scores.
+##' @param reference The name of the reference model.
+##' @return A list of the `threshold`, `brier`, the average Brier score of
+##'   each model, `brier_differences`, their differences from the reference,
+##'   `decisions`, the share of the units on each true side given each
+##'   decision, and `truly_above`, the share truly above among the units given
+##'   each decision.
+##' @noRd
+summarise_exceedance <- function(entry, reference = NULL) {
+  counts <- entry$counts
+  models <- dimnames(counts)$model
+  sides <- dimnames(counts)$truth
+  decisions <- dimnames(counts)$decided
+  brier <- list(brier = entry$brier)
+  others <- setdiff(models, reference)
+  decided <- do.call(rbind, lapply(models, function(model) {
+    do.call(rbind, lapply(sides, function(side) {
+      on_side <- apply(counts[model, side, , , drop = FALSE], 4L, sum)
+      do.call(rbind, lapply(decisions, function(decision) {
+        given <- counts[model, side, decision, ]
+        share <- pooled_share(given, on_side)
+        data.frame(model = model, truth = side, decided = decision,
+                   count = sum(given, na.rm = TRUE), share = share[["share"]],
+                   se = share[["se"]])
+      }))
+    }))
+  }))
+  above <- do.call(rbind, lapply(models, function(model) {
+    do.call(rbind, lapply(decisions, function(decision) {
+      given <- apply(counts[model, , decision, , drop = FALSE], 4L, sum)
+      share <- pooled_share(counts[model, "above", decision, ], given)
+      data.frame(model = model, decided = decision,
+                 count = sum(given, na.rm = TRUE), share = share[["share"]],
+                 se = share[["se"]])
+    }))
+  }))
+  list(
+    threshold = entry$threshold,
+    brier = summarise_measures(brier),
+    brier_differences = if (!is.null(reference) && length(others)) {
+      do.call(rbind, lapply(others, function(model) {
+        summarise_differences(brier, model, reference)
+      }))
+    },
+    decisions = decided,
+    truly_above = above
+  )
 }
 
 ##' The average of each measure over the simulations for each model
@@ -4463,22 +4757,6 @@ finite_se <- function(x) {
   if (length(x) >= 2L) sd(x) / sqrt(length(x)) else NA_real_
 }
 
-##' @noRd
-summarize_simulation_metric <- function(x, n_sim = length(x)) {
-  x <- x[is.finite(x)]
-  n_valid <- length(x)
-  list(
-    mean = if (n_valid) mean(x) else NA_real_,
-    sd = if (n_valid >= 2L) sd(x) else NA_real_,
-    lower = if (n_valid >= 2L) unname(quantile(x, 0.025)) else NA_real_,
-    upper = if (n_valid >= 2L) unname(quantile(x, 0.975)) else NA_real_,
-    n_valid = n_valid,
-    n_sim = n_sim
-  )
-}
-
-
-
 ##' @title Print Simulation Results
 ##'
 ##' @description Prints the summary of an assessment from
@@ -4507,7 +4785,7 @@ print.summary.RiskMap_assess_simulation <- function(x, ...) {
   }
   scales <- intersect(c("location", "area"), names(x))
   averaged <- any(vapply(x[scales], function(results) {
-    !is.null(results$measures)
+    !is.null(results$measures) || !is.null(results$exceedance)
   }, logical(1)))
   covered <- any(vapply(x[scales], function(results) {
     "coverage" %in% names(results$measures)
@@ -4543,20 +4821,6 @@ print.summary.RiskMap_assess_simulation <- function(x, ...) {
   invisible(x)
 }
 
-##' Print a data frame as plain text
-##'
-##' Mirrors `print.data.frame()` but prints the formatted character matrix
-##' directly, so RStudio notebooks keep the table inline with the surrounding
-##' `cat()` output instead of rendering it as a separate data frame widget.
-##'
-##' @param df A data frame.
-##' @return Invisibly returns `df`.
-##' @noRd
-print_text_table <- function(df) {
-  print(as.matrix(format(df)), quote = FALSE, right = TRUE)
-  invisible(df)
-}
-
 ##' The lines of one spatial scale's summary
 ##'
 ##' @param x An element of a `summary.RiskMap_assess_simulation` object, as
@@ -4566,7 +4830,6 @@ print_text_table <- function(df) {
 ##' @return A character vector of lines.
 ##' @noRd
 format_objective <- function(x, reference = NULL, n_sim = NULL) {
-  table <- function(df) out_capture(print_text_table(df))
   text_table <- function(df) {
     out_capture(print(df, row.names = FALSE, right = TRUE))
   }
@@ -4607,27 +4870,107 @@ format_objective <- function(x, reference = NULL, n_sim = NULL) {
       text_table(measure_table_text(x$differences, differences = TRUE)),
       direction)
   }
-  classify <- unlist(lapply(names(x$classify), function(model_name) {
-    model_data <- x$classify[[model_name]]
-    cc <- model_data$cc_summary
-    correct <- if (cc$n_valid >= 2L) {
-      sprintf(paste0("Mean %.3f, SD %.3f and 95%% simulation interval %.3f ",
-                     "to %.3f, from %d of %d simulations."),
-              cc$mean, cc$sd, cc$lower, cc$upper, cc$n_valid, cc$n_sim)
-    } else {
-      sprintf(paste0("Mean %.3f, with uncertainty unavailable from %d of %d ",
-                     "simulations."), cc$mean, cc$n_valid, cc$n_sim)
+  classify <- unlist(lapply(names(x$classify), function(model) {
+    classification <- x$classify[[model]]
+    metrics <- classification$metrics
+    columns <- list(Class = metrics$Class)
+    for (metric in c("Sensitivity", "Specificity", "PPV", "NPV")) {
+      columns[[metric]] <- format_with_se(
+        100 * metrics[[metric]], 100 * metrics[[paste0(metric, "_se")]],
+        digits = 1L, suffix = "%"
+      )
     }
-    c("", out_heading(paste("Classification by", model_name)),
-      out_text("Averages over the simulations by category"),
-      table(model_data$classify_res),
-      out_text(paste0("Valid simulations by category and metric, of ",
-                      model_data$n_sim)),
-      table(model_data$n_valid),
-      out_text("Proportion of correct classification across categories"),
-      out_text(correct, indent = 2L))
+    correct <- format_with_se(100 * classification$correct[["share"]],
+                              100 * classification$correct[["se"]],
+                              digits = 1L, suffix = "%")
+    c("", out_heading(paste("Classification by", model)),
+      text_table(as.data.frame(columns, check.names = FALSE,
+                               optional = TRUE)),
+      out_text(paste0("Correctly classified, ", correct, ".")))
   }))
-  c(measures, differences, classify)
+  classify <- if (length(classify)) {
+    c("", out_text(paste0("The classification is pooled over the ",
+                          "simulations, with standard errors in brackets.")),
+      classify)
+  }
+  exceedance <- unlist(lapply(x$exceedance, format_exceedance,
+                              reference = reference))
+  c(measures, differences, classify, exceedance)
+}
+
+##' The lines of the decisions on exceeding one threshold
+##'
+##' @param x An element of the `exceedance` of one spatial scale of a summary.
+##' @param reference The name of the reference model.
+##' @noRd
+format_exceedance <- function(x, reference = NULL) {
+  text_table <- function(df) {
+    out_capture(print(df, row.names = FALSE, right = TRUE))
+  }
+  threshold <- format(x$threshold)
+  decisions <- unique(x$decisions$decided)
+  # Names of the decisions when there are two or three of them.
+  names <- if (length(decisions) == 2L) {
+    c("Decided below", "Decided above")
+  } else if (length(decisions) == 3L) {
+    c("Decided below", "Uncertain", "Decided above")
+  } else {
+    decisions
+  }
+  brier <- x$brier
+  brier$brier_difference <- NA_real_
+  brier$brier_difference_se <- NA_real_
+  if (!is.null(x$brier_differences)) {
+    rows <- match(x$brier_differences$model, brier$model)
+    brier$brier_difference[rows] <- x$brier_differences$brier
+    brier$brier_difference_se[rows] <- x$brier_differences$brier_se
+  }
+  brier_columns <- list(
+    Model = brier$model,
+    `Brier score` = format_with_se(brier$brier, brier$brier_se, digits = 4L)
+  )
+  if (!is.null(x$brier_differences)) {
+    difference <- format_with_se(brier$brier_difference,
+                                 brier$brier_difference_se, digits = 4L,
+                                 signed = TRUE)
+    difference[brier$model == reference] <- ""
+    brier_columns[[paste("Difference from", reference)]] <- difference
+  }
+  tables <- unlist(lapply(unique(x$decisions$model), function(model) {
+    rows <- x$decisions[x$decisions$model == model, , drop = FALSE]
+    shares <- format_with_se(100 * rows$share, 100 * rows$se, digits = 1L,
+                             suffix = "%")
+    table <- data.frame(
+      Truth = paste(c("Below", "Above"), threshold),
+      matrix(shares, nrow = 2L, byrow = TRUE),
+      check.names = FALSE
+    )
+    names(table)[-1L] <- names
+    top <- x$truly_above[x$truly_above$model == model, , drop = FALSE]
+    top <- top[nrow(top), ]
+    truly <- format_with_se(100 * top$share, 100 * top$se, digits = 1L,
+                            suffix = "%")
+    top_class <- if (length(names) %in% 2:3) {
+      "decided above"
+    } else {
+      paste0("with P(T > ", threshold, ") in ", names[length(names)])
+    }
+    c("", out_text(model), text_table(table),
+      out_text(paste0("Of those ", top_class, ", ", truly,
+                      " are truly above.")))
+  }))
+  breaks <- unique(unlist(strsplit(gsub("[][()]", "", decisions), ",")))
+  c("", out_heading(paste("Decisions on exceeding", threshold)),
+    out_text(paste0("The exceedance probability P(T > ", threshold, ") is ",
+                    "divided at ", cli::ansi_collapse(
+                      breaks[-c(1L, length(breaks))], last = " and "),
+                    ". The Brier score measures its error, and the tables ",
+                    "give, of the units truly on each side of ", threshold,
+                    ", the share given each decision, pooled over the ",
+                    "simulations.")),
+    text_table(as.data.frame(brier_columns, check.names = FALSE,
+                             optional = TRUE)),
+    tables)
 }
 
 ##' The measures of a summary as a table of text

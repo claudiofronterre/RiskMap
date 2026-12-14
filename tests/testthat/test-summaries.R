@@ -610,7 +610,9 @@ build_assess_simulation <- function(spatial_scale) {
     classify = list(
       model = list(by_cat = list(classify_result(c(0.5, 0.6), c(0.7, 0.7)),
                                  classify_result(c(0.7, 0.4), c(0.8, 0.8))),
-                   CC = c(0.7, 0.8)),
+                   CC = c(0.7, 0.8),
+                   counts = classification_counts(c(3, 2, 1, 4),
+                                                  c(5, 1, 0, 4))),
       Class = factor(c("low", "high"), levels = c("low", "high"))
     )
   )
@@ -624,21 +626,50 @@ build_assess_simulation <- function(spatial_scale) {
   )
 }
 
-test_that("classification summaries handle one simulation and metric-wise missingness #108", {
-  one_result <- data.frame(
-    Class = c("low", "high"),
-    Sensitivity = c(0.5, NA),
-    Specificity = c(NA, 0.75),
-    PPV = c(0.4, NA),
-    NPV = c(NA, 0.8),
-    CC = c(0.6, 0.7)
-  )
+# The counts of the true (rows) and predicted classes of each simulation,
+# given by column.
+classification_counts <- function(...) {
+  simulations <- list(...)
+  array(as.integer(unlist(simulations)), c(2L, 2L, length(simulations)),
+        dimnames = list(truth = c("low", "high"),
+                        predicted = c("low", "high"),
+                        simulation = paste0("sim_", seq_along(simulations))))
+}
+
+test_that("a pooled share has the standard error of a ratio estimator", {
+  y <- c(3, 0, 5, 2)
+  x <- c(4, 1, 6, 5)
+  share <- sum(y) / sum(x)
+  expect_equal(pooled_share(y, x),
+               c(share = share,
+                 se = sqrt(sum((y - share * x)^2) / 12) / mean(x)))
+  # Simulations without a result are left out, and a share without units on
+  # its side, or from one simulation, has no standard error.
+  expect_equal(pooled_share(c(y, NA), c(x, NA)), pooled_share(y, x))
+  expect_identical(pooled_share(c(0, 0), c(0, 0)),
+                   c(share = NA_real_, se = NA_real_))
+  expect_identical(pooled_share(1, 2), c(share = 0.5, se = NA_real_))
+})
+
+test_that("the classification is pooled over the simulations #108", {
+  # In the first simulation no unit is truly high, so its sensitivity for
+  # high is undefined, and pooling uses the second.
+  counts <- classification_counts(c(3, 0, 1, 0), c(2, 1, 0, 3))
+  pooled <- summarise_classification(counts)
+  expect_identical(pooled$n, 2L)
+  expect_equal(pooled$metrics$Sensitivity, c(5 / 6, 3 / 4))
+  expect_equal(pooled$metrics$PPV, c(5 / 6, 3 / 4))
+  expect_equal(pooled$metrics$Specificity, c(3 / 4, 5 / 6))
+  expect_equal(pooled$metrics$Sensitivity_se[2],
+               pooled_share(c(0, 3), c(0, 4))[["se"]])
+  expect_equal(pooled$correct, pooled_share(c(3, 5), c(4, 6)))
+
   one_simulation <- structure(
     list(
       objective = list(
         location = list(
           classify = list(
-            model = list(by_cat = list(one_result), CC = 0.65),
+            model = list(counts = counts[, , 1L, drop = FALSE]),
             Class = factor(c("low", "high"), levels = c("low", "high"))
           )
         )
@@ -648,31 +679,68 @@ test_that("classification summaries handle one simulation and metric-wise missin
     ),
     class = "RiskMap_assess_simulation"
   )
-
   expect_warning(summary_one <- summary(one_simulation), "one simulation")
   model_one <- summary_one$location$classify$model
-  expect_identical(model_one$classify_res$Sensitivity, c(0.5, NA))
-  expect_identical(model_one$n_valid$Sensitivity, c(1L, 0L))
-  expect_identical(model_one$cc_summary$mean, 0.65)
-  expect_true(is.na(model_one$cc_summary$sd))
-  expect_true(is.na(model_one$cc_summary$lower))
-  expect_output(print(summary_one), "uncertainty unavailable")
+  expect_identical(model_one$metrics$Sensitivity, c(0.75, NA))
+  expect_true(all(is.na(model_one$metrics$Sensitivity_se)))
+  expect_output(print(summary_one), "Correctly classified, 75.0%.")
 
-  second_result <- one_result
-  second_result$Sensitivity <- c(NA, 0.25)
-  second_result$Specificity <- c(0.5, NA)
-  two_simulations <- one_simulation
-  two_simulations$n_sim <- 2L
-  two_simulations$objective$location$classify$model$by_cat <-
-    list(one_result, second_result)
-  two_simulations$objective$location$classify$model$CC <- c(0.65, 0.75)
+  # An assessment from before the counts were kept can't be pooled.
+  earlier <- one_simulation
+  earlier$n_sim <- 2L
+  earlier$objective$location$classify$model$counts <- NULL
+  expect_input_error(summary(earlier), "object", "earlier version")
+})
 
-  summary_two <- summary(two_simulations)$location$classify$model
-  expect_identical(summary_two$classify_res$Sensitivity, c(0.5, 0.25))
-  expect_identical(summary_two$n_valid$Sensitivity, c(1L, 1L))
-  expect_identical(summary_two$n_valid$Specificity, c(1L, 1L))
-  expect_identical(summary_two$cc_summary$n_valid, 2L)
-  expect_identical(summary_two$cc_summary$n_sim, 2L)
+test_that("decisions on exceeding a threshold are pooled over the simulations", {
+  # Two models, two true sides, three decisions and three simulations, the
+  # third without a result for b. In the second simulation no unit of a is
+  # decided above.
+  counts <- array(0L, c(2L, 2L, 3L, 3L),
+                  dimnames = list(model = c("a", "b"),
+                                  truth = c("below", "above"),
+                                  decided = c("[0,0.2]", "(0.2,0.8]", "(0.8,1]"),
+                                  simulation = paste0("sim_", 1:3)))
+  counts["a", "below", , ] <- c(8, 1, 1, 9, 1, 0, 7, 2, 0)
+  counts["a", "above", , ] <- c(0, 2, 3, 1, 4, 0, 0, 1, 5)
+  counts["b", "below", , ] <- c(9, 1, 0, 8, 2, 0, NA, NA, NA)
+  counts["b", "above", , ] <- c(1, 1, 3, 0, 2, 3, NA, NA, NA)
+  brier <- rbind(a = c(0.10, 0.12, 0.08), b = c(0.09, 0.10, NA))
+  colnames(brier) <- paste0("sim_", 1:3)
+  pooled <- summarise_exceedance(
+    list(threshold = 0.2, counts = counts, brier = brier), reference = "a"
+  )
+  expect_identical(pooled$threshold, 0.2)
+  decisions <- pooled$decisions
+  a_above <- decisions[decisions$model == "a" & decisions$truth == "above", ]
+  expect_identical(a_above$count, c(1, 7, 8))
+  expect_equal(a_above$share, c(1, 7, 8) / 16)
+  expect_equal(a_above$se[3],
+               pooled_share(c(3, 0, 5), c(5, 5, 6))[["se"]])
+  b_below <- decisions[decisions$model == "b" & decisions$truth == "below", ]
+  expect_equal(b_below$share, c(17, 3, 0) / 20)
+  # Of the units of a decided above, those truly above, over the simulations
+  # with any.
+  truly <- pooled$truly_above
+  expect_equal(truly$share[truly$model == "a"],
+               c(1 / 25, 7 / 11, 8 / 9))
+  expect_equal(truly$se[truly$model == "a"][3],
+               pooled_share(c(3, 0, 5), c(4, 0, 5))[["se"]])
+  # The Brier scores and their differences over the shared simulations.
+  expect_equal(pooled$brier$brier, c(0.1, 0.095))
+  expect_identical(pooled$brier_differences$n, 2L)
+  expect_equal(pooled$brier_differences$brier, mean(c(-0.01, -0.02)))
+  expect_null(summarise_exceedance(
+    list(threshold = 0.2, counts = counts, brier = brier), reference = NULL
+  )$brier_differences)
+
+  assessment <- structure(
+    list(objective = list(area = list(exceedance = list(
+      `0.2` = list(threshold = 0.2, counts = counts, brier = brier)
+    ))), n_sim = 3L, spatial_scale = "area", n_units = c(area = 20L)),
+    class = "RiskMap_assess_simulation"
+  )
+  expect_snapshot(print(summary(assessment)))
 })
 
 test_that("summary.RiskMap_assess_simulation summarises MSE and classification", {
@@ -701,11 +769,9 @@ test_that("summary.RiskMap_assess_simulation summarises MSE and classification",
   expect_identical(simulation_summary$reference, "model")
 
   model_summary <- simulation_summary$location$classify$model
-  expect_identical(model_summary$classify_res$Class, c("low", "high"))
-  expect_equal(model_summary$classify_res$Sensitivity, c(0.6, 0.5))
-  expect_equal(model_summary$cc_summary$mean, 0.75)
-  expect_equal(model_summary$cc_summary$lower,
-               unname(quantile(c(0.7, 0.8), 0.025)))
+  expect_identical(model_summary$metrics$Class, c("low", "high"))
+  expect_equal(model_summary$metrics$Sensitivity, c(8 / 9, 8 / 11))
+  expect_equal(model_summary$correct[["share"]], 16 / 20)
 
   assessment$objective$location$mse <- c(0.12, 0.18)
   expect_error(summary(assessment), "must be a matrix")
