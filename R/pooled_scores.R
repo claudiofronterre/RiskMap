@@ -138,6 +138,10 @@ pooled_count_distribution <- function(y, units_m, means, parameters, traits) {
     totals <- colSums(means * units_m)
     return(count_distribution(y, 1, totals, parameters, traits))
   }
+  # The power of a binomial factor must be whole, as for count_distribution().
+  if (traits$whole_denominator && any(units_m != round(units_m))) {
+    riskmap_abort("The denominators of the family must be whole numbers to score its counts.")
+  }
   pooled <- pooled_count_probabilities(units_m, means, parameters, traits)
   counts <- pooled$first + seq_along(pooled$probabilities) - 1
   # The last count has every probability, so that a count beyond the window,
@@ -157,17 +161,16 @@ pooled_count_distribution <- function(y, units_m, means, parameters, traits) {
 ##'
 ##' Averaged over the draws of the means. For each draw, the probability
 ##' generating function of the pooled count, the product of those of the
-##' counts, is computed at the L-th roots of unity, from the moduli and
-##' arguments of the factors, and its discrete Fourier transform gives the
-##' probability of each count modulo L. L is at least the width of a window of
-##' counts outside which the draw has a probability below `tolerance`, so each
-##' count of the window has its own probability. The window comes from
-##' Bernstein's inequality for binomial counts, which are sums of trials, and
-##' from the quantiles of each count at `tolerance` over twice their number for
-##' negative binomial ones. The binomial factor is (1 - p + p z)^n, whose
-##' power is whole, and the negative binomial one (1 + mu (1 - z) / theta) ^
-##' (-theta), whose base has a positive real part on the circle, so both are
-##' exact. Probabilities are exact to about 10^-13, and the negative ones that
+##' counts, is computed at the L-th roots of unity, and its discrete Fourier
+##' transform gives the probability of each count modulo L. L is at least the
+##' width of a window of counts outside which the draw has a probability below
+##' `tolerance` (`pooled_count_windows()`), so each count of the window has its
+##' own probability. The binomial factor is (1 - p + p z)^n, whose power is
+##' whole, and the negative binomial one is (1 + mu (1 - z) / theta) ^ (-theta),
+##' whose base has a positive real part on the circle, so the principal power
+##' is the right one and both are exact. The function at the conjugate of a
+##' root is the conjugate of its value there, so half of the roots are enough.
+##' Probabilities are exact to about 10^-13, and the negative ones that
 ##' rounding gives are set to zero.
 ##' @param units_m,means As in `pooled_count_distribution()`.
 ##' @param tolerance The probability left outside the window of each draw.
@@ -176,58 +179,36 @@ pooled_count_distribution <- function(y, units_m, means, parameters, traits) {
 pooled_count_probabilities <- function(units_m, means, parameters, traits,
                                        tolerance = 1e-12) {
   n_draws <- ncol(means)
-  if (traits$whole_denominator) {
-    expected <- colSums(units_m * means)
-    variance <- colSums(units_m * means * (1 - means))
-    bound <- log(2 / tolerance)
-    reach <- bound / 3 + sqrt(bound^2 / 9 + 2 * bound * variance)
-    lowest <- pmax(0, floor(expected - reach))
-    highest <- pmin(sum(units_m), ceiling(expected + reach))
-  } else {
-    theta <- family_size(parameters)
-    tail <- tolerance / (2 * length(units_m))
-    quantiles <- function(lower) {
-      colSums(matrix(stats::qnbinom(tail, size = theta, mu = units_m * means,
-                                    lower.tail = lower),
-                     nrow(means)))
-    }
-    lowest <- quantiles(TRUE)
-    highest <- quantiles(FALSE)
-  }
-  width <- max(highest - lowest) + 1
+  window <- pooled_count_windows(units_m, means, parameters, traits, tolerance)
+  lowest <- window$lowest
+  width <- max(window$highest - lowest) + 1
   if (!is.finite(width) || width > pooled_count_width_limit()) {
     riskmap_abort("The pooled counts of a group of test observations are spread over too many counts to be scored.")
   }
-  size <- stats::nextn(width, 2L)
-  angle <- 2 * pi * (seq_len(size) - 1) / size
-  cosines <- cos(angle)
-  sines <- sin(angle)
+  size <- stats::nextn(max(width, 4), 2L)
+  half <- size %/% 2L + 1L
+  roots <- exp(2i * pi * (seq_len(half) - 1) / size)
+  binomial <- traits$whole_denominator
+  theta <- if (!binomial) family_size(parameters)
   first <- min(lowest)
   total <- numeric(max(lowest) - first + size)
-  per_block <- max(1L, floor(2^22 / size))
+  per_block <- max(1L, floor(2^21 / half))
   blocks <- split(seq_len(n_draws), (seq_len(n_draws) - 1L) %/% per_block)
   for (draws in blocks) {
     progress_spin()
-    modulus <- argument <- matrix(0, size, length(draws))
+    generating <- 1
     for (i in seq_along(units_m)) {
-      mean <- rep(means[i, draws], each = size)
-      if (traits$whole_denominator) {
-        real <- 1 - mean + mean * cosines
-        imaginary <- mean * sines
-        power <- units_m[i]
+      mean <- rep(means[i, draws], each = half)
+      generating <- generating * if (binomial) {
+        (1 - mean + mean * roots)^units_m[i]
       } else {
-        ratio <- units_m[i] * mean / theta
-        real <- 1 + ratio * (1 - cosines)
-        imaginary <- -ratio * sines
-        power <- -theta
+        (1 + units_m[i] * mean / theta * (1 - roots))^(-theta)
       }
-      modulus <- modulus + power * 0.5 * log(real^2 + imaginary^2)
-      argument <- (argument + power * atan2(imaginary, real)) %% (2 * pi)
     }
-    generating <- exp(modulus) * complex(real = cos(argument),
-                                         imaginary = sin(argument))
-    dim(generating) <- dim(modulus)
-    probabilities <- Re(stats::mvfft(generating)) / size
+    dim(generating) <- c(half, length(draws))
+    whole <- rbind(generating, Conj(generating[(size %/% 2L):2L, ,
+                                               drop = FALSE]))
+    probabilities <- Re(stats::mvfft(whole)) / size
     for (k in seq_along(draws)) {
       start <- lowest[draws[k]]
       # The probabilities of the counts from `start`, which are those modulo
@@ -241,6 +222,61 @@ pooled_count_probabilities <- function(units_m, means, parameters, traits,
   kept <- range(which(total > 0))
   list(first = first + kept[1L] - 1,
        probabilities = total[kept[1L]:kept[2L]] / sum(total))
+}
+
+##' The windows of counts of a pooled count, one for each draw
+##'
+##' Chernoff bounds from the cumulant generating function K of the pooled
+##' count of each draw, P(S >= t) <= exp(K(s) - s t) and P(S <= t) <= exp(K(-s)
+##' + s t) for s > 0, which hold at any such s. The best of a grid of values of
+##' s gives each end, with half of `tolerance` beyond it. For a negative
+##' binomial count, K is finite below log(1 + theta / mu) for the largest
+##' expected count mu, and the grid of the upper end is below it.
+##' @return A list with the `lowest` and `highest` count of each draw.
+##' @noRd
+pooled_count_windows <- function(units_m, means, parameters, traits,
+                                 tolerance) {
+  binomial <- traits$whole_denominator
+  theta <- if (!binomial) family_size(parameters)
+  # K at s for each draw, with s a number or a value for each draw.
+  cumulant <- function(s) {
+    s <- rep(s, each = nrow(means), length.out = length(means))
+    terms <- if (binomial) {
+      # log(1 - p + p e^s), also at p = 0 and p = 1.
+      units_m * log_add_exp(log1p(-means), log(means) + s)
+    } else {
+      -theta * log1p(-units_m * means * expm1(s) / theta)
+    }
+    colSums(matrix(terms, nrow(means)))
+  }
+  bound <- log(2 / tolerance)
+  steps <- 2^seq(-12, 6, by = 0.5)
+  lower <- vapply(steps, function(s) (-bound - cumulant(-s)) / s,
+                  numeric(ncol(means)))
+  lowest <- pmax(0, floor(apply(matrix(lower, ncol(means)), 1L, max)))
+  if (binomial) {
+    upper <- vapply(steps, function(s) (cumulant(s) + bound) / s,
+                    numeric(ncol(means)))
+    highest <- pmin(sum(units_m),
+                    ceiling(apply(matrix(upper, ncol(means)), 1L, min)))
+  } else {
+    # The grid is finite where every expected count is zero.
+    largest <- apply(units_m * means, 2L, max)
+    limit <- pmin(log1p(theta / largest), 64)
+    shares <- c(2^seq(-10, -1.5, by = 0.5), 1 - 2^seq(-14, -1, by = 0.25))
+    upper <- vapply(shares, function(share) {
+      s <- share * limit
+      (cumulant(s) + bound) / s
+    }, numeric(ncol(means)))
+    highest <- ceiling(apply(matrix(upper, ncol(means)), 1L, min))
+  }
+  list(lowest = lowest, highest = pmax(highest, lowest))
+}
+
+##' log(exp(a) + exp(b)), without overflow, and with one of them -Inf
+##' @noRd
+log_add_exp <- function(a, b) {
+  pmax(a, b) + log1p(exp(-abs(a - b)))
 }
 
 ##' The widest window of counts of a pooled count, beyond which it can't be

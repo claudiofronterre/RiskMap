@@ -688,6 +688,14 @@ test_that("pooled counts have the exact distribution of their sum", {
         sum(units_m))
 })
 
+test_that("pooled binomial counts need whole denominators", {
+  expect_error(
+    pooled_count_distribution(3, c(5.5, 4), matrix(0.3, 2, 3), list(),
+                              family_traits("binomial")),
+    "whole numbers"
+  )
+})
+
 test_that("the window of a pooled count can't be too wide", {
   local_mocked_bindings(pooled_count_width_limit = function() 10)
   expect_error(

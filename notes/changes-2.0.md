@@ -2194,9 +2194,9 @@ a pooled count is exact given the joint draws of the means, averaged over them.
 It is Poisson for Poisson counts. For binomial and negative binomial counts the
 product of the probability generating functions of the counts of each draw is
 computed on the unit circle and inverted by a discrete Fourier transform, over a
-window of counts that leaves less than 10^-12 outside, from Bernstein's
-inequality for binomial counts and from the quantiles of each count for negative
-binomial ones. A window of more than 2^22 counts fails the test set. The CRPS of
+window of counts that leaves less than 10^-12 outside, from Chernoff bounds on
+the sum. A window of more than 2^22 counts fails the test set. A group of 13
+villages with 650 tested takes about 0.2 seconds for 2,000 draws. The CRPS of
 a binomial group is in the units of a share of positives. On the Liberia
 counties with refitted models, the scores of 45 whole counties and of 450 halves
 of counties matched those of a separate computation by convolution within Monte
