@@ -3267,6 +3267,15 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' @param level Number strictly between zero and one giving the probability
 ##'   covered by the prediction intervals, as in [predict.RiskMap()]. Used only
 ##'   when `objective` includes `"coverage"`, and an error if given otherwise.
+##' @param parameter_uncertainty `FALSE` (the default) for predictions at the
+##'   estimated parameters of each refit, `TRUE` for predictions that also
+##'   reflect the uncertainty of the estimates of every model, as in
+##'   [predict.RiskMap()], or a logical vector named by some of the models, for
+##'   those models only. See Details.
+##' @param parameter_draws Positive integer giving the number of parameter
+##'   values drawn for each refit of a model with parameter uncertainty, as in
+##'   [predict.RiskMap()]. Default 50. Used only when `parameter_uncertainty`
+##'   is `TRUE` for a model, and an error if given otherwise.
 ##' @param control_mcmc A control object for MCMC sampling, created with `set_control_mcmc()`. Default is `set_control_mcmc()`.
 ##' @param seed Optional non-negative integer that makes the assessment
 ##'   reproducible; see Details. The caller's random number state is restored
@@ -3308,6 +3317,10 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##'   `"coverage"`, the limits `lower` and `upper` of the prediction interval
 ##'   and, with `"classify"`, the classes `true_class` and
 ##'   `predicted_class`.}
+##'   \item{parameter_uncertainty}{A logical vector named by the models, `TRUE`
+##'   for those that predict with the uncertainty of their parameters.}
+##'   \item{parameter_draws}{The number of parameter values drawn, when a
+##'   model predicts with parameter uncertainty.}
 ##'   \item{area_decisions}{When areas are assessed with `"exceedance"`, a data
 ##'   frame with one row per model, simulation with a result, area and
 ##'   threshold, giving the `exceedance` probability, whether the truth is
@@ -3387,6 +3400,18 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' covariance matrix then sets the memory and time of each prediction, as in
 ##' [predict.RiskMap()].
 ##'
+##' With parameter uncertainty, the predictions of each refit are made as in
+##' [predict.RiskMap()] with `parameter_uncertainty = TRUE`. `parameter_draws`
+##' values of the parameters are drawn from the approximate sampling
+##' distribution of the estimate, the predictive draws are made at each value as
+##' at the estimate, and they are pooled, with `control_mcmc` setting their
+##' total number. A refit whose estimates have no usable covariance matrix
+##' fails, and its results are missing. To compare plug-in predictions with
+##' predictions that propagate the uncertainty of the same model, give the model
+##' twice under two names, with `parameter_uncertainty` naming one of them. The
+##' two share the data and the seed of each simulation, so their refits are
+##' identical and the comparison is paired.
+##'
 ##' Each simulation has its own seed, derived from `seed` or, without one,
 ##' from the current random number generator state, and shared by all models
 ##' so that their fits and predictions use common random numbers. A fit or prediction that fails does not stop the
@@ -3442,6 +3467,8 @@ assess_simulation <- function(simulation,
                               thresholds = NULL,
                               probability_breaks = c(0, 0.5, 1),
                               level = 0.95,
+                              parameter_uncertainty = FALSE,
+                              parameter_draws = 50L,
                               control_mcmc = set_control_mcmc(),
                               seed = NULL,
                               messages = getOption("RiskMap.messages", TRUE)) {
@@ -3512,6 +3539,21 @@ assess_simulation <- function(simulation,
           inherits(model, "RiskMap_simulation_model")
       }, logical(1)))) {
     abort_input("{.arg models} must be a non-empty list, with distinct names, of fits from {.fn glgpm} or models from {.fn specify_glgpm}.", arg = "models")
+  }
+
+  propagate <- assessment_parameter_uncertainty(parameter_uncertainty,
+                                                names(models))
+  if (!missing(parameter_draws) && !any(propagate)) {
+    abort_input("{.arg parameter_draws} is used only when {.arg parameter_uncertainty} is {.code TRUE} for a model.", arg = "parameter_draws")
+  }
+  check_positive_integer(parameter_draws, "parameter_draws")
+  parameter_draws <- as.integer(parameter_draws)
+  for (name in names(propagate)[propagate]) {
+    template <- models[[name]]
+    if (inherits(template, "RiskMap") &&
+        !nrow(estimated_rows(fit_parameter_table(template)))) {
+      abort_input(c("{.arg parameter_uncertainty} can't be {.code TRUE} for the model {.val {name}}, which holds every parameter.", "i" = "The parameters given in {.arg fixed_pars} have no uncertainty to propagate."), arg = "parameter_uncertainty")
+    }
   }
 
   if (want_area) {
@@ -3917,7 +3959,8 @@ assess_simulation <- function(simulation,
       # link.
       response_draws <- assessment_response_draws(
         fit_ij, prediction_data, include_ij, control_mcmc,
-        groups = if (want_area) groups
+        groups = if (want_area) groups,
+        parameter_draws = if (propagate[[i]]) parameter_draws
       )
       context <- paste0("model '", model_names[i], "', simulation ", j)
       target_ij <- apply_target(response_draws, context)
@@ -4075,6 +4118,8 @@ assess_simulation <- function(simulation,
   if (want_coverage) out$level <- level
   if (want_exceedance) out$probability_breaks <- probability_breaks
   out$weights <- weights
+  out$parameter_uncertainty <- propagate
+  if (any(propagate)) out$parameter_draws <- parameter_draws
   class(out) <- "RiskMap_assess_simulation"
   stamp_version(out)
 }
@@ -4118,6 +4163,30 @@ assessment_refit_args <- function(template, formula, data, control_mcmc) {
   args
 }
 
+##' Which candidates of an assessment of simulations propagate parameter
+##' uncertainty
+##'
+##' @param value `TRUE` or `FALSE` for every model, or a logical vector named by
+##'   some of them, the others not propagating.
+##' @param model_names The names of the models.
+##' @return A logical vector named by the models.
+##' @noRd
+assessment_parameter_uncertainty <- function(value, model_names) {
+  propagate <- stats::setNames(rep(FALSE, length(model_names)), model_names)
+  valid <- is.logical(value) && length(value) > 0L && !anyNA(value)
+  if (valid && is.null(names(value)) && length(value) == 1L) {
+    propagate[] <- value
+    return(propagate)
+  }
+  given <- names(value)
+  if (valid && !is.null(given) && all(nzchar(given)) &&
+      !anyDuplicated(given) && all(given %in% model_names)) {
+    propagate[given] <- value
+    return(propagate)
+  }
+  abort_input("{.arg parameter_uncertainty} must be {.code TRUE} or {.code FALSE}, or a logical vector named by some of the models in {.arg models}.", arg = "parameter_uncertainty")
+}
+
 ##' Predictive draws of the mean of one refit in an assessment of simulations
 ##'
 ##' Draws from `prediction_sample_components()`, except at the locations of the
@@ -4134,10 +4203,19 @@ assessment_refit_args <- function(template, formula, data, control_mcmc) {
 ##' @param control_mcmc The control of the draws.
 ##' @param groups The blocks within which draws are joint, or `NULL` for
 ##'   marginal draws.
+##' @param parameter_draws `NULL` for draws at the estimate, or the number of
+##'   parameter values drawn from the approximate sampling distribution of the
+##'   estimate, as in [predict.RiskMap()]. The draws at each value are made as
+##'   at the estimate, with conditional samples of the latent effects at that
+##'   value, and they are pooled.
 ##' @return A matrix of draws of the mean, one row per location.
 ##' @noRd
 assessment_response_draws <- function(fit, grid, include, control_mcmc,
-                                      groups = NULL) {
+                                      groups = NULL, parameter_draws = NULL) {
+  if (!is.null(parameter_draws)) {
+    return(propagated_response_draws(fit, grid, include, control_mcmc, groups,
+                                     parameter_draws))
+  }
   coordinates <- coordinates_in_units(grid, fit$distance_units)
   # The index of each distinct point, the sites of the fit first, and the site
   # of each location, NA where the location isn't sampled.
@@ -4192,6 +4270,60 @@ assessment_response_draws <- function(fit, grid, include, control_mcmc,
   }
   if (exact) return(link)
   matrix(fit$link_function$inv(as.numeric(link)), nrow = nrow(link))
+}
+
+##' Predictive draws of the mean that propagate parameter uncertainty
+##'
+##' As `prediction_sample_components()` does with `parameter_draws`, the
+##' parameters are drawn from the approximate sampling distribution of the
+##' estimate, the draws at each value are made by
+##' `assessment_response_draws()` at that value, and a value at which they
+##' fail is left out, with a warning, unless most fail.
+##'
+##' @inheritParams assessment_response_draws
+##' @noRd
+propagated_response_draws <- function(fit, grid, include, control_mcmc,
+                                      groups, parameter_draws) {
+  n_total <- prediction_sample_size(fit, control_mcmc)
+  per_draw <- max(1L, ceiling(n_total / parameter_draws))
+  parameters <- draw_parameter_values(fit, parameter_draws)
+  sampler <- if (fit_is_exact(fit)) NULL else
+    parameter_conditioning_sampler(fit)
+  first_failure <- NULL
+  leave_out <- function(error) {
+    if (inherits(error, "riskmap_error_input")) riskmap_rethrow(error)
+    if (is.null(first_failure)) first_failure <<- error
+    NULL
+  }
+  acceptance <- rep(NA_real_, parameter_draws)
+  pieces <- lapply(seq_len(parameter_draws), function(k) {
+    fit_k <- fit
+    fit_k$estimate <- utils::relist(parameters[k, ], skeleton = fit$estimate)
+    if (is.null(sampler)) {
+      # The latent effects of a Gaussian model are drawn independently.
+      control <- set_control_mcmc(n_draws = per_draw, burnin = 0, thin = 1)
+    } else {
+      draws <- tryCatch(sampler(fit_k$estimate, per_draw), error = leave_out)
+      if (is.null(draws)) return(NULL)
+      fit_k$S_samples <- draws$samples
+      acceptance[k] <<- draws$acceptance
+      control <- NULL
+    }
+    tryCatch(assessment_response_draws(fit_k, grid, include, control, groups),
+             error = leave_out)
+  })
+  pieces <- pieces[!vapply(pieces, is.null, logical(1))]
+  if (length(pieces) < parameter_draws / 2) {
+    riskmap_abort("Prediction failed at most parameter draws, so parameter uncertainty can't be propagated.", class = "riskmap_error_fit", parent = first_failure)
+  }
+  if (length(pieces) < parameter_draws) {
+    failed <- parameter_draws - length(pieces)
+    riskmap_warn("{failed} of {parameter_draws} parameter draws are left out, because prediction failed at those values.", class = "riskmap_warning_fit")
+  }
+  if (any(acceptance < 0.1, na.rm = TRUE)) {
+    riskmap_warn("The Langevin sampler accepted few proposals at some parameter draws, so the predictive summaries may be noisy.", class = "riskmap_warning_fit")
+  }
+  do.call(cbind, pieces)
 }
 
 ##' Draws of the latent effects of a Gaussian fit at its sites
@@ -4366,12 +4498,21 @@ print.RiskMap_assess_simulation <- function(x, ...) {
   }
   failed <- if (!is.null(x$fits)) sum(x$fits$status != "ok") else 0L
   warned <- sum(!is.na(x$fits$warnings))
+  propagating <- names(x$parameter_uncertainty)[x$parameter_uncertainty %in%
+                                                  TRUE]
+  uncertainty <- if (length(propagating)) {
+    paste0(" ", cli::ansi_collapse(propagating, last = " and "),
+           if (length(propagating) == 1L) " predicts with the uncertainty of its" else
+             " predict with the uncertainty of their",
+           " parameters.")
+  }
   out_print(c(
     out_rule("Assessment of simulations"),
     out_text(paste0(models, out_count(x$n_sim, "simulation"),
                     ", assessed ", paste(scales[!is.na(scales)],
                                          collapse = " and "),
-                    " by ", cli::ansi_collapse(objectives, last = " and "), ".")),
+                    " by ", cli::ansi_collapse(objectives, last = " and "), ".",
+                    uncertainty)),
     out_bullets(c(
       if (failed > 0L) {
         c("!" = paste0(failed, " of ", nrow(x$fits), " model fits failed."))

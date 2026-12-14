@@ -2312,6 +2312,24 @@ and their `colour` argument changes it.
   to run `assess_simulation()` again. The Brier score of each threshold is
   given with its Monte Carlo standard error and its differences from the
   reference.
+- `assess_simulation()` takes `parameter_uncertainty` and `parameter_draws`
+  (#440). `parameter_uncertainty` is `TRUE` or `FALSE` for every model, or a
+  logical vector named by some of them, and the refits of those models predict
+  as `predict()` does with `parameter_uncertainty = TRUE`. For each of
+  `parameter_draws` values of the parameters, drawn from the approximate
+  sampling distribution of the estimate, the draws are made as at the
+  estimate, with conditional samples of the latent effects at that value and,
+  at sampled locations under a generating nugget, the latent effects of the
+  sites at that value. They are pooled, and `control_mcmc` sets their total
+  number. A value at which the draws fail is left out with a warning, and a
+  refit whose estimates have no usable covariance matrix fails, so its results
+  are missing. A model given twice under two names, with
+  `parameter_uncertainty` naming one, has identical refits in each
+  simulation, so plug-in and propagated predictions are compared in pairs.
+  `parameter_draws` without parameter uncertainty for any model stops, as do a
+  name that isn't a model and a fit that holds every parameter. The result
+  records `parameter_uncertainty` and `parameter_draws`, and `print()` names
+  the models that propagate.
 - In the classification of `assess_simulation()` the lowest class includes the
   first break and values beyond the breaks belong to the end classes, for the
   truth and for the draws, as in the maps of `plot_prediction()`. A true value
