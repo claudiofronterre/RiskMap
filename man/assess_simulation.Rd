@@ -12,8 +12,9 @@ assess_simulation(
   aggregate = NULL,
   boundaries = NULL,
   label = NULL,
-  objective = if (is.null(breaks)) "mse" else c("mse", "classify"),
+  objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify"),
   breaks = NULL,
+  level = 0.95,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
   messages = getOption("RiskMap.messages", TRUE)
@@ -62,18 +63,24 @@ Required only when \code{spatial_scale} includes \code{"area"}.}
 names of the areas. If \code{NULL}, the areas are named \code{"reg1"}, \code{"reg2"}
 and so on, in a column \code{"region"}.}
 
-\item{objective}{The measures of predictive performance, \code{"mse"} for the
-mean squared error of the predictive mean, \code{"classify"} for the
-classification into the classes of \code{breaks}, or both. By default the
-mean squared error, and the classification as well when \code{breaks} are
-given.}
+\item{objective}{The measures of predictive performance, one or more of
+\code{"mse"}, the mean squared error of the predictive mean, \code{"bias"}, its mean
+error, \code{"coverage"}, the share of true values within the prediction
+intervals at \code{level} and the mean width of those intervals, and
+\code{"classify"}, the classification into the classes of \code{breaks}. By default
+every measure that the other arguments allow, so the classification only
+when \code{breaks} are given.}
 
 \item{breaks}{A numeric vector of at least three finite, increasing class
 boundaries for classification, as in \code{\link[=plot_prediction]{plot_prediction()}}. A class includes
 its upper boundary, the lowest class also includes the first boundary, and
 values beyond the boundaries belong to the end classes, so every value has
 a class. Required if \code{objective} includes \code{"classify"}, which it does by
-default when \code{breaks} are given.}
+default when \code{breaks} are given, and an error otherwise.}
+
+\item{level}{Number strictly between zero and one giving the probability
+covered by the prediction intervals, as in \code{\link[=predict.RiskMap]{predict.RiskMap()}}. Used only
+when \code{objective} includes \code{"coverage"}, and an error if given otherwise.}
 
 \item{control_mcmc}{A control object for MCMC sampling, created with \code{set_control_mcmc()}. Default is \code{set_control_mcmc()}.}
 
@@ -90,8 +97,9 @@ Defaults to the option \code{RiskMap.messages}, or \code{TRUE} if it is not set.
 A list of class \code{RiskMap_assess_simulation}:
 \describe{
 \item{objective}{One element per requested \code{spatial_scale}
-(\code{"location"} and/or \code{"area"}), each holding \code{mse}, a matrix with one row per
-model and one column per simulation, and/or \code{classify}, the
+(\code{"location"} and/or \code{"area"}). Each holds, for the measures of
+\code{objective}, the matrices \code{mse}, \code{bias}, \code{coverage} and \code{width}, with one
+row per model and one column per simulation, and \code{classify}, the
 classification metrics of each model and simulation.}
 \item{fits}{A data frame with one row per model and simulation, giving
 the \code{status} of the fit (\code{"ok"} or \code{"failed"}), the error \code{message} of a
@@ -101,6 +109,10 @@ no maximum of the likelihood, is \code{"ok"} and has results.}
 estimates, one row per simulation.}
 \item{n_sim, spatial_scale}{The number of simulations and the spatial
 scales assessed.}
+\item{n_units}{The number of locations and of areas assessed, named by
+spatial scale.}
+\item{level}{The level of the prediction intervals, when \code{objective}
+includes \code{"coverage"}.}
 }
 }
 \description{
@@ -127,6 +139,17 @@ given the data. At any other location the nugget is a new one, as in
 coordinates share it. Binomial, Poisson and negative binomial candidates are
 refitted with the denominators or exposures of the generating model, whatever
 their own.
+
+The measures are computed for each simulation and model over the locations
+or areas assessed. The mean squared error and the bias average the squared
+and the plain differences between the predictive mean and the true target.
+The coverage is the share of true targets within their equal-tailed
+prediction intervals, which are computed from the predictive draws as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}}, and the width is the mean width of those intervals.
+A bias near zero can hide errors of opposite sign, and intervals that are
+too wide also cover, so bias goes with the mean squared error and coverage
+with width. \link[=summary.RiskMap_assess_simulation]{summary()} averages each
+measure over the simulations.
 
 For classification, the true class of a location or area is the class of its
 true target, and the predicted class is the most probable one, which holds

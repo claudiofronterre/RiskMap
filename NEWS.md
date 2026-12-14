@@ -121,6 +121,11 @@ in the source repository.
   `breaks` are given, every value belongs to a class, those beyond the `breaks`
   to the end classes, covariates can have any name, and a prediction at a
   sampled location uses what the data say about its nugget.
+- `assess_simulation()` also assesses the bias of the predictive mean and the
+  coverage and width of prediction intervals at `level`, by default with every
+  measure that its arguments allow, and `summary()` gives each average with its
+  Monte Carlo standard error and the differences of the models from
+  `reference` over the same simulations (#433).
 
 ### Plots, printing and messages
 

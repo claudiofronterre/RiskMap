@@ -534,6 +534,53 @@ test_that("assess_simulation stops when no area has grid locations", {
   )
 })
 
+# Measures ---------------------------------------------------------------------
+
+test_that("bias, coverage and width come from the draws as in predict()", {
+  # The same draws for every model and simulation, centred on 1, so that the
+  # measures follow from the true surface.
+  offsets <- seq(-2, 2, length.out = 41)
+  local_mocked_bindings(
+    assessment_response_draws = function(fit, grid, include, control_mcmc,
+                                         groups = NULL) {
+      matrix(1 + offsets, nrow(grid), length(offsets), byrow = TRUE)
+    },
+    .package = "RiskMap"
+  )
+  result <- assess_simulation(
+    edge_simulation, list(model = edge_model), spatial_scale = "location",
+    level = 0.5, seed = 1, messages = FALSE
+  )
+  truth <- simulation_assessment_data(edge_simulation)$mean_sim
+  limits <- quantile(1 + offsets, c(0.25, 0.75), names = FALSE)
+  scores <- result$objective$location
+  expect_named(scores, c("mse", "bias", "coverage", "width"))
+  expect_equal(scores$mse[1, ], colMeans((1 - truth)^2), ignore_attr = TRUE)
+  expect_equal(scores$bias[1, ], colMeans(1 - truth), ignore_attr = TRUE)
+  expect_equal(scores$coverage[1, ],
+               colMeans(limits[1] <= truth & truth <= limits[2]),
+               ignore_attr = TRUE)
+  expect_equal(scores$width[1, ], rep(diff(limits), 2), ignore_attr = TRUE)
+  expect_identical(result$level, 0.5)
+  expect_identical(result$n_units, c(location = 5L))
+  expect_match(squish(capture.output(print(result))),
+               "at 5 locations by mean squared error, bias and coverage of 50% intervals.",
+               fixed = TRUE)
+})
+
+test_that("arguments that the objective doesn't use stop", {
+  assess <- function(...) {
+    assess_simulation(edge_simulation, list(model = edge_model),
+                      spatial_scale = "location", messages = FALSE, ...)
+  }
+  expect_input_error(assess(objective = "mse", breaks = c(-10, 0, 10)),
+                     "breaks", "used only when")
+  expect_input_error(assess(objective = c("mse", "bias"), level = 0.9),
+                     "level", "used only when")
+  expect_input_error(assess(level = 1), "level")
+  expect_input_error(assess(objective = c("mse", "width")), "objective")
+})
+
 test_that("summary() and print() of an assessment report fits with warnings", {
   real_glgpm <- glgpm
   local_mocked_bindings(

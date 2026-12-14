@@ -3231,17 +3231,22 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' @param label The name of the column of `boundaries` that holds distinct
 ##'   names of the areas. If `NULL`, the areas are named `"reg1"`, `"reg2"`
 ##'   and so on, in a column `"region"`.
-##' @param objective The measures of predictive performance, `"mse"` for the
-##'   mean squared error of the predictive mean, `"classify"` for the
-##'   classification into the classes of `breaks`, or both. By default the
-##'   mean squared error, and the classification as well when `breaks` are
-##'   given.
+##' @param objective The measures of predictive performance, one or more of
+##'   `"mse"`, the mean squared error of the predictive mean, `"bias"`, its mean
+##'   error, `"coverage"`, the share of true values within the prediction
+##'   intervals at `level` and the mean width of those intervals, and
+##'   `"classify"`, the classification into the classes of `breaks`. By default
+##'   every measure that the other arguments allow, so the classification only
+##'   when `breaks` are given.
 ##' @param breaks A numeric vector of at least three finite, increasing class
 ##'   boundaries for classification, as in [plot_prediction()]. A class includes
 ##'   its upper boundary, the lowest class also includes the first boundary, and
 ##'   values beyond the boundaries belong to the end classes, so every value has
 ##'   a class. Required if `objective` includes `"classify"`, which it does by
-##'   default when `breaks` are given.
+##'   default when `breaks` are given, and an error otherwise.
+##' @param level Number strictly between zero and one giving the probability
+##'   covered by the prediction intervals, as in [predict.RiskMap()]. Used only
+##'   when `objective` includes `"coverage"`, and an error if given otherwise.
 ##' @param control_mcmc A control object for MCMC sampling, created with `set_control_mcmc()`. Default is `set_control_mcmc()`.
 ##' @param seed Optional non-negative integer that makes the assessment
 ##'   reproducible; see Details. The caller's random number state is restored
@@ -3254,8 +3259,9 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' @return A list of class `RiskMap_assess_simulation`:
 ##' \describe{
 ##'   \item{objective}{One element per requested `spatial_scale`
-##'   (`"location"` and/or `"area"`), each holding `mse`, a matrix with one row per
-##'   model and one column per simulation, and/or `classify`, the
+##'   (`"location"` and/or `"area"`). Each holds, for the measures of
+##'   `objective`, the matrices `mse`, `bias`, `coverage` and `width`, with one
+##'   row per model and one column per simulation, and `classify`, the
 ##'   classification metrics of each model and simulation.}
 ##'   \item{fits}{A data frame with one row per model and simulation, giving
 ##'   the `status` of the fit (`"ok"` or `"failed"`), the error `message` of a
@@ -3265,6 +3271,10 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##'   estimates, one row per simulation.}
 ##'   \item{n_sim, spatial_scale}{The number of simulations and the spatial
 ##'   scales assessed.}
+##'   \item{n_units}{The number of locations and of areas assessed, named by
+##'   spatial scale.}
+##'   \item{level}{The level of the prediction intervals, when `objective`
+##'   includes `"coverage"`.}
 ##' }
 ##'
 ##' @details
@@ -3288,6 +3298,17 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' coordinates share it. Binomial, Poisson and negative binomial candidates are
 ##' refitted with the denominators or exposures of the generating model, whatever
 ##' their own.
+##'
+##' The measures are computed for each simulation and model over the locations
+##' or areas assessed. The mean squared error and the bias average the squared
+##' and the plain differences between the predictive mean and the true target.
+##' The coverage is the share of true targets within their equal-tailed
+##' prediction intervals, which are computed from the predictive draws as in
+##' [predict.RiskMap()], and the width is the mean width of those intervals.
+##' A bias near zero can hide errors of opposite sign, and intervals that are
+##' too wide also cover, so bias goes with the mean squared error and coverage
+##' with width. [summary()][summary.RiskMap_assess_simulation()] averages each
+##' measure over the simulations.
 ##'
 ##' For classification, the true class of a location or area is the class of its
 ##' true target, and the predicted class is the most probable one, which holds
@@ -3353,9 +3374,10 @@ assess_simulation <- function(simulation,
                               aggregate = NULL,
                               boundaries = NULL,
                               label = NULL,
-                              objective = if (is.null(breaks)) "mse" else
-                                c("mse", "classify"),
+                              objective = c("mse", "bias", "coverage",
+                                            if (!is.null(breaks)) "classify"),
                               breaks = NULL,
+                              level = 0.95,
                               control_mcmc = set_control_mcmc(),
                               seed = NULL,
                               messages = getOption("RiskMap.messages", TRUE)) {
@@ -3366,10 +3388,11 @@ assess_simulation <- function(simulation,
   if (!inherits(simulation, "RiskMap_simulation")) {
     abort_input("{.arg simulation} must be made by {.fn simulate_glgpm}, not {.obj_type_friendly {simulation}}.", arg = "simulation")
   }
+  objectives <- c("mse", "bias", "coverage", "classify")
   if (!is.character(objective) || length(objective) == 0 ||
-      anyDuplicated(objective) ||
-      !all(objective %in% c("mse", "classify"))) {
-    abort_input("{.arg objective} must be {.val mse}, {.val classify} or both.", arg = "objective")
+      anyNA(objective) || anyDuplicated(objective) ||
+      !all(objective %in% objectives)) {
+    abort_input("{.arg objective} must be one or more of {.val {objectives}}.", arg = "objective")
   }
   if (!is.character(spatial_scale) || length(spatial_scale) == 0 ||
       anyDuplicated(spatial_scale) ||
@@ -3383,6 +3406,17 @@ assess_simulation <- function(simulation,
   want_area <- "area" %in% spatial_scale
   want_mse <- "mse" %in% objective
   want_classify <- "classify" %in% objective
+  want_coverage <- "coverage" %in% objective
+  # The measures kept as a matrix of models by simulations, in this order.
+  measures <- c(intersect(c("mse", "bias", "coverage"), objective),
+                if (want_coverage) "width")
+  if (!is.null(breaks) && !want_classify) {
+    abort_input("{.arg breaks} is used only when {.arg objective} includes {.val classify}.", arg = "breaks")
+  }
+  if (!missing(level) && !want_coverage) {
+    abort_input("{.arg level} is used only when {.arg objective} includes {.val coverage}.", arg = "level")
+  }
+  check_range(level, min = 0, max = 1, allow_equal = FALSE, arg = "level")
 
   if (!is.list(models) || !length(models) ||
       is.null(names(models)) || any(!nzchar(names(models))) ||
@@ -3572,10 +3606,11 @@ assess_simulation <- function(simulation,
   # same layout - only what each store is computed from differs below.
   init_objective_store <- function() {
     store <- list()
-    if(want_mse) {
-      store$mse <- array(NA, c(n_models, n_sim))
-      rownames(store$mse) <- model_names
-      colnames(store$mse) <- paste0("sim_", 1:n_sim)
+    for (measure in measures) {
+      store[[measure]] <- matrix(
+        NA_real_, n_models, n_sim,
+        dimnames = list(model_names, paste0("sim_", seq_len(n_sim)))
+      )
     }
     if(want_classify) {
       store$classify <- setNames(vector("list", length(model_names)), model_names)
@@ -3608,7 +3643,20 @@ assess_simulation <- function(simulation,
   # categories absent from this simulation.
   score_targets <- function(true_vals, samples) {
     scores <- list()
-    if (want_mse) scores$mse <- mean((rowMeans(samples) - true_vals)^2)
+    if (length(measures)) {
+      # The mean and the interval limits of predict.RiskMap().
+      summaries <- prediction_row_summaries(
+        samples, c("mean", if (want_coverage) c("lower", "upper")), level
+      )
+      error <- summaries$mean - true_vals
+      if (want_mse) scores$mse <- mean(error^2)
+      if ("bias" %in% measures) scores$bias <- mean(error)
+      if (want_coverage) {
+        scores$coverage <- mean(summaries$lower <= true_vals &
+                                  true_vals <= summaries$upper)
+        scores$width <- mean(summaries$upper - summaries$lower)
+      }
+    }
     if (want_classify) {
       scores$classify <- simulation_classification_metrics(
         true_vals, samples, breaks, levels(categories_class)
@@ -3618,7 +3666,7 @@ assess_simulation <- function(simulation,
   }
 
   store_scores <- function(store, i, j, scores) {
-    if (want_mse) store$mse[i, j] <- scores$mse
+    for (measure in measures) store[[measure]][i, j] <- scores[[measure]]
     if (want_classify) {
       store$classify[[model_names[i]]]$by_cat[[j]] <- scores$classify$by_cat
       store$classify[[model_names[i]]]$CC[j] <- scores$classify$overall_cc
@@ -3772,6 +3820,9 @@ assess_simulation <- function(simulation,
   out$estimates <- estimates
   out$n_sim <- n_sim
   out$spatial_scale <- spatial_scale
+  out$n_units <- c(location = nrow(grid),
+                   area = if (want_area) length(areas))[spatial_scale]
+  if (want_coverage) out$level <- level
   class(out) <- "RiskMap_assess_simulation"
   stamp_version(out)
 }
@@ -4031,12 +4082,20 @@ print.RiskMap_assess_simulation <- function(x, ...) {
   check_dots_unused(...)
   model_names <- unique(x$fits$model %||% character())
   n_models <- length(model_names)
-  objectives <- unique(unlist(lapply(x$objective, names)))
-  objective_names <- c(mse = "mean squared error",
+  objectives <- setdiff(unique(unlist(lapply(x$objective, names))), "width")
+  level <- if (is.numeric(x$level)) paste0(format(100 * x$level), "% ") else ""
+  objective_names <- c(mse = "mean squared error", bias = "bias",
+                       coverage = paste0("coverage of ", level, "intervals"),
                        classify = "classification")
   objectives <- ifelse(objectives %in% names(objective_names),
                        objective_names[objectives], objectives)
-  scales <- c(location = "at the locations", area = "in areas")[x$spatial_scale]
+  n_units <- x$n_units %||% c(location = NA, area = NA)
+  scales <- c(
+    location = if (is.na(n_units["location"])) "at the locations" else
+      paste("at", out_count(n_units[["location"]], "location")),
+    area = if (is.na(n_units["area"])) "in areas" else
+      paste("in", out_count(n_units[["area"]], "area"))
+  )[x$spatial_scale]
   models <- if (n_models) {
     paste0(n_models, if (n_models == 1L) " model" else " models", " (",
            paste(model_names, collapse = ", "), ") refitted to ")
@@ -4050,7 +4109,7 @@ print.RiskMap_assess_simulation <- function(x, ...) {
     out_text(paste0(models, out_count(x$n_sim, "simulation"),
                     ", assessed ", paste(scales[!is.na(scales)],
                                          collapse = " and "),
-                    " by ", paste(objectives, collapse = " and "), ".")),
+                    " by ", cli::ansi_collapse(objectives, last = " and "), ".")),
     out_bullets(c(
       if (failed > 0L) {
         c("!" = paste0(failed, " of ", nrow(x$fits), " model fits failed."))
@@ -4070,31 +4129,68 @@ print.RiskMap_assess_simulation <- function(x, ...) {
 
 ##' @title Summarize Simulation Results
 ##'
-##' @description Summarizes the results of model evaluations from a `RiskMap_assess_simulation` object. Provides average metrics for classification by category and overall correct classification (CC) summary.
+##' @description Averages the measures of an assessment from
+##' [assess_simulation()] over the simulations, with their Monte Carlo
+##' standard errors, and compares each model with a reference model over the
+##' simulations where both have a result.
 ##'
 ##' @param object An object of class `RiskMap_assess_simulation`, as returned by `assess_simulation`.
+##' @param reference The name of the model that the others are compared with.
+##'   By default the first model.
 ##' @param ... Not used, and an error if given, so that a misspelt argument
 ##'   is not ignored.
 ##'
+##' @details The Monte Carlo standard error of an average over \eqn{n}
+##' simulations is the standard deviation of the measure across them divided by
+##' \eqn{\sqrt{n}}. The root mean squared error is the square root of the
+##' average mean squared error, and its standard error is that of the average
+##' divided by twice the root mean squared error.
+##'
+##' A difference from the reference is the average over the simulations of the
+##' difference between the two models' values in each simulation, with the
+##' standard deviation of those differences divided by \eqn{\sqrt{n}}. The
+##' models share the data and the random numbers of each simulation, so their
+##' values tend to move together, and the standard error of their difference is
+##' then smaller than the two standard errors of the averages suggest. The
+##' difference of root mean squared errors and its standard error, by the delta
+##' method, come from the average mean squared errors of the two models over the
+##' same simulations.
+##'
 ##' @return A list of class `summary.RiskMap_assess_simulation` with one
 ##' element per assessed spatial scale (`location` and/or `area`), each holding:
-##' - `mse`: a data frame with, for each model, the number of simulations
-##'   (`n_sim`), the number with a result (`n_valid`), and the mean and
-##'   standard deviation of the MSE across simulations (`MSE_mean`, `MSE_sd`);
+##' - `measures`: a data frame with, for each model, the number of simulations
+##'   with a result (`n`) and, for each measure, its average over them and its
+##'   Monte Carlo standard error (for example `bias` and `bias_se`). The mean
+##'   squared error is also given as its root (`rmse` and `rmse_se`).
+##' - `differences`: when there are several models, a data frame with, for
+##'   each model other than the reference, the number of simulations where both
+##'   have a result (`n`), and the average difference from the reference of
+##'   each measure with its standard error.
 ##' - `classify`: for each model, `classify_res`, the average sensitivity,
 ##'   specificity, PPV, NPV and CC by category across simulations, `n_valid`,
 ##'   the number of simulations with a defined value of each metric, `n_sim`,
 ##'   and `cc_summary`, the mean, standard deviation and 2.5% and 97.5%
 ##'   quantiles of the overall proportion of correct classification.
 ##'
-##' It also holds `fits`, the number of model fits (`n`), of failed fits
-##' (`failed`) and of fits with warnings (`warned`).
+##' It also holds `reference`, `n_sim`, the number of simulations, `n_units`,
+##' the number of locations and of areas assessed, `level`, the level of the
+##' prediction intervals, and `fits`, the number of model fits (`n`), of
+##' failed fits (`failed`) and of fits with warnings (`warned`).
 ##'
 ##' @method summary RiskMap_assess_simulation
 ##' @export
-summary.RiskMap_assess_simulation <- function(object, ...) {
+summary.RiskMap_assess_simulation <- function(object, reference = NULL, ...) {
   check_dots_unused(...)
   check_class(object, "RiskMap_assess_simulation")
+
+  model_names <- assessed_model_names(object)
+  if (is.null(reference)) {
+    reference <- model_names[1L]
+  } else if (!is.character(reference) || length(reference) != 1L ||
+             is.na(reference) || !reference %in% model_names) {
+    supplied <- describe_value(reference)
+    abort_input("{.arg reference} must name one of the models, {.or {.val {model_names}}}, not {supplied}.", arg = "reference")
+  }
 
   if (identical(object$n_sim, 1L)) {
     riskmap_warn("The assessment has one simulation, so point estimates are shown without their uncertainty across simulations.")
@@ -4104,8 +4200,13 @@ summary.RiskMap_assess_simulation <- function(object, ...) {
   # ("location" and/or "area"); each is summarized the same way.
   results <- list()
   for (scale in intersect(c("location", "area"), names(object$objective))) {
-    results[[scale]] <- summarise_objective(object$objective[[scale]])
+    results[[scale]] <- summarise_objective(object$objective[[scale]],
+                                            reference)
   }
+  results$reference <- reference
+  results$n_sim <- object$n_sim
+  results$n_units <- object$n_units
+  results$level <- object$level
   if (!is.null(object$fits)) {
     results$fits <- c(n = nrow(object$fits),
                       failed = sum(object$fits$status != "ok"),
@@ -4117,34 +4218,43 @@ summary.RiskMap_assess_simulation <- function(object, ...) {
   return(results)
 }
 
-##' Summarize one spatial scale's `mse`/`classify` results
-##'
-##' @param objective The `mse`/`classify` element of a
-##'   `RiskMap_assess_simulation` object for a single spatial scale.
-##' @return A list with `mse` and/or `classify` summaries.
+##' The names of the models of an assessment of simulations, in their order
 ##' @noRd
-summarise_objective <- function(objective) {
+assessed_model_names <- function(object) {
+  if (!is.null(object$fits)) return(unique(object$fits$model))
+  for (results in object$objective) {
+    for (values in results) if (is.matrix(values)) return(rownames(values))
+    if (!is.null(results$classify)) {
+      return(setdiff(names(results$classify), "Class"))
+    }
+  }
+  character()
+}
+
+##' Summarize one spatial scale's measures and classification
+##'
+##' @param objective The element of a `RiskMap_assess_simulation` object for a
+##'   single spatial scale.
+##' @param reference The name of the reference model.
+##' @return A list with `measures`, `differences` and `classify`, for what the
+##'   assessment holds.
+##' @noRd
+summarise_objective <- function(objective, reference = NULL) {
   results <- list()
-
-  # Check for "mse" in objective
-  if ("mse" %in% names(objective)) {
-    mse_data <- objective$mse
-
-    # Check if mse_data is a matrix
-    if (is.matrix(mse_data)) {
-      n_valid <- rowSums(is.finite(mse_data))
-      mse_summary <- data.frame(
-        Model = rownames(mse_data),
-        n_sim = ncol(mse_data),
-        n_valid = n_valid,
-        MSE_mean = apply(mse_data, 1, finite_mean),
-        MSE_sd = apply(mse_data, 1, finite_sd),
-        row.names = NULL
-      )
-
-      results$mse <- mse_summary
-    } else {
-      abort_input("The mean squared errors in {.arg object} must be a matrix.", arg = "object")
+  measures <- intersect(c("mse", "bias", "coverage", "width"),
+                        names(objective))
+  for (measure in measures) {
+    if (!is.matrix(objective[[measure]])) {
+      abort_input("The values of {.field {measure}} in {.arg object} must be a matrix.", arg = "object")
+    }
+  }
+  if (length(measures)) {
+    results$measures <- summarise_measures(objective[measures])
+    others <- setdiff(rownames(objective[[measures[1L]]]), reference)
+    if (!is.null(reference) && length(others)) {
+      results$differences <- do.call(rbind, lapply(others, function(model) {
+        summarise_differences(objective[measures], model, reference)
+      }))
     }
   }
 
@@ -4188,16 +4298,79 @@ summarise_objective <- function(objective) {
   results
 }
 
+##' The average of each measure over the simulations for each model
+##'
+##' @param values A list of matrices of models by simulations, named by
+##'   measure.
+##' @return A data frame with one row per model.
+##' @noRd
+summarise_measures <- function(values) {
+  first <- values[[1L]]
+  table <- data.frame(model = rownames(first),
+                      n = unname(as.integer(rowSums(is.finite(first)))))
+  for (measure in names(values)) {
+    estimate <- unname(apply(values[[measure]], 1L, finite_mean))
+    se <- unname(apply(values[[measure]], 1L, finite_se))
+    table[[measure]] <- estimate
+    table[[paste0(measure, "_se")]] <- se
+    if (measure == "mse") {
+      table$rmse <- sqrt(estimate)
+      table$rmse_se <- ifelse(estimate > 0, se / (2 * sqrt(estimate)),
+                              NA_real_)
+    }
+  }
+  table
+}
+
+##' The average difference of each measure between a model and the reference
+##'
+##' Over the simulations where both have a result, with the standard error of
+##' the paired differences. The difference of root mean squared errors has the
+##' standard error of the delta method, from the covariance of the two models'
+##' mean squared errors over those simulations.
+##'
+##' @inheritParams summarise_measures
+##' @param model,reference The names of the two models.
+##' @return A data frame with one row.
+##' @noRd
+summarise_differences <- function(values, model, reference) {
+  first <- values[[1L]]
+  row <- data.frame(model = model,
+                    n = sum(is.finite(first[model, ]) &
+                              is.finite(first[reference, ])))
+  for (measure in names(values)) {
+    both <- is.finite(values[[measure]][model, ]) &
+      is.finite(values[[measure]][reference, ])
+    x <- values[[measure]][model, both]
+    y <- values[[measure]][reference, both]
+    row[[measure]] <- finite_mean(x - y)
+    row[[paste0(measure, "_se")]] <- finite_se(x - y)
+    if (measure == "mse") {
+      n <- length(x)
+      row$rmse <- if (n) sqrt(mean(x)) - sqrt(mean(y)) else NA_real_
+      row$rmse_se <- NA_real_
+      if (n >= 2L && mean(x) > 0 && mean(y) > 0) {
+        gradient <- c(1 / (2 * sqrt(mean(x))), -1 / (2 * sqrt(mean(y))))
+        variance <- drop(crossprod(gradient, stats::cov(cbind(x, y)) / n) %*%
+                           gradient)
+        row$rmse_se <- sqrt(max(variance, 0))
+      }
+    }
+  }
+  row
+}
+
 ##' @noRd
 finite_mean <- function(x) {
   x <- x[is.finite(x)]
   if (length(x)) mean(x) else NA_real_
 }
 
+##' The Monte Carlo standard error of the mean of the finite values
 ##' @noRd
-finite_sd <- function(x) {
+finite_se <- function(x) {
   x <- x[is.finite(x)]
-  if (length(x) >= 2L) sd(x) else NA_real_
+  if (length(x) >= 2L) sd(x) / sqrt(length(x)) else NA_real_
 }
 
 ##' @noRd
@@ -4218,7 +4391,10 @@ summarize_simulation_metric <- function(x, n_sim = length(x)) {
 
 ##' @title Print Simulation Results
 ##'
-##' @description Prints a concise summary of simulation results from a `RiskMap_assess_simulation` object, including average metrics by category and a summary of overall correct classification (CC).
+##' @description Prints the summary of an assessment from
+##' [assess_simulation()]. For each spatial scale, it gives the average of each
+##' measure over the simulations with its Monte Carlo standard error, the
+##' differences of the other models from the reference, and the classification.
 ##'
 ##' @param x An object of class `summary.RiskMap_assess_simulation`, as returned by `summary.RiskMap_assess_simulation`.
 ##' @param ... Not used, and an error if given, so that a misspelt argument
@@ -4239,14 +4415,30 @@ print.summary.RiskMap_assess_simulation <- function(x, ...) {
                    " model fits gave warnings, which the `fits` of the ",
                    "assessment hold."))
   }
-  scale_label <- c(location = "Locations", area = "Areas")
   scales <- intersect(c("location", "area"), names(x))
+  averaged <- any(vapply(x[scales], function(results) {
+    !is.null(results$measures)
+  }, logical(1)))
+  introduction <- if (averaged && is.numeric(x$n_sim)) {
+    out_text(paste0(
+      out_count(x$n_sim, "simulation"), ". Each value is an average over the ",
+      "simulations",
+      if (x$n_sim > 1L) ", with its Monte Carlo standard error in brackets",
+      "."
+    ))
+  }
+  scale_label <- c(location = "Locations", area = "Areas")
   results <- unlist(lapply(scales, function(scale) {
-    c(if (length(scales) > 1L) c("", out_rule(scale_label[[scale]])),
-      format_objective(x[[scale]]))
+    title <- scale_label[[scale]]
+    count <- x$n_units[scale]
+    if (length(count) == 1L && !is.na(count)) {
+      title <- paste0(title, " (", format_count(count), ")")
+    }
+    c("", out_rule(title), format_objective(x[[scale]], x$reference, x$n_sim))
   }))
   out_print(c(out_rule("Results of the simulation study"),
               out_bullets(c(failed, warned)),
+              introduction,
               results))
   invisible(x)
 }
@@ -4265,16 +4457,42 @@ print_text_table <- function(df) {
   invisible(df)
 }
 
-##' The lines of one spatial scale's `mse`/`classify` summary
+##' The lines of one spatial scale's summary
 ##'
 ##' @param x An element of a `summary.RiskMap_assess_simulation` object, as
 ##'   returned by `summarise_objective()`.
+##' @param reference The name of the reference model.
+##' @param n_sim The number of simulations.
 ##' @return A character vector of lines.
 ##' @noRd
-format_objective <- function(x) {
+format_objective <- function(x, reference = NULL, n_sim = NULL) {
   table <- function(df) out_capture(print_text_table(df))
-  mse <- if (!is.null(x$mse)) {
-    c("", out_heading("Mean squared error"), table(x$mse))
+  text_table <- function(df) {
+    out_capture(print(df, row.names = FALSE, right = TRUE))
+  }
+  complete <- function(n) !is.numeric(n_sim) || all(n == n_sim)
+  measures <- if (!is.null(x$measures)) {
+    fewer <- if (!complete(x$measures$n)) {
+      partial <- x$measures[x$measures$n != n_sim, , drop = FALSE]
+      out_text(paste0(partial$model, " has results for ", partial$n, " of the ",
+                      n_sim, " simulations.", collapse = " "))
+    }
+    c("", text_table(measure_table_text(x$measures)), fewer)
+  }
+  differences <- if (!is.null(x$differences)) {
+    n <- x$differences$n
+    over <- if (complete(n)) {
+      "the same simulations"
+    } else if (length(unique(n)) == 1L) {
+      paste0("the ", out_count(n[1L], "simulation"),
+             " where both have results")
+    } else {
+      paste0("the simulations where both have results, ",
+             cli::ansi_collapse(paste(n, "for", x$differences$model),
+                                last = " and "))
+    }
+    c("", out_text(paste0("Differences from ", reference, ", over ", over)),
+      text_table(measure_table_text(x$differences, differences = TRUE)))
   }
   classify <- unlist(lapply(names(x$classify), function(model_name) {
     model_data <- x$classify[[model_name]]
@@ -4296,7 +4514,48 @@ format_objective <- function(x) {
       out_text("Proportion of correct classification across categories"),
       out_text(correct, indent = 2L))
   }))
-  c(mse, classify)
+  c(measures, differences, classify)
+}
+
+##' The measures of a summary as a table of text
+##'
+##' Each value has its standard error in brackets, when it has one. Coverage is
+##' a percentage, and its difference is in percentage points.
+##'
+##' @param x The `measures` or `differences` of one spatial scale.
+##' @param differences Whether `x` holds differences, which have a sign.
+##' @noRd
+measure_table_text <- function(x, differences = FALSE) {
+  labels <- c(rmse = "RMSE", bias = "Bias", coverage = "Coverage",
+              width = "Width")
+  columns <- list(Model = x$model)
+  for (measure in intersect(names(labels), names(x))) {
+    percent <- measure == "coverage"
+    scale <- if (percent) 100 else 1
+    columns[[labels[[measure]]]] <- format_with_se(
+      x[[measure]] * scale, x[[paste0(measure, "_se")]] * scale,
+      digits = if (percent) 1L else 4L, signed = differences,
+      suffix = if (percent && !differences) "%" else ""
+    )
+  }
+  as.data.frame(columns, check.names = FALSE, optional = TRUE)
+}
+
+##' Values with their standard errors in brackets
+##'
+##' Values and standard errors share the decimals of `format_compared_values()`.
+##' A value that rounds to zero has no sign.
+##' @noRd
+format_with_se <- function(value, se, digits, signed = FALSE, suffix = "") {
+  formatted <- matrix(format_compared_values(c(value, se), digits), ncol = 2L)
+  number <- formatted[, 1L]
+  zero <- suppressWarnings(as.numeric(number)) == 0
+  number[zero %in% TRUE] <- sub("^-", "", number[zero %in% TRUE])
+  sign <- if (signed) ifelse(value > 0 & !(zero %in% TRUE), "+", "") else ""
+  text <- paste0(sign, number, suffix,
+                 ifelse(is.finite(se), paste0(" (", formatted[, 2L], ")"), ""))
+  text[!is.finite(value)] <- "NA"
+  text
 }
 
 #' Name of the response variable, used to label prediction maps

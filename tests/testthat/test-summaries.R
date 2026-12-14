@@ -683,15 +683,22 @@ test_that("summary.RiskMap_assess_simulation summarises MSE and classification",
 
   simulation_summary <- summary(assessment)
   expect_s3_class(simulation_summary, "summary.RiskMap_assess_simulation")
-  expect_named(simulation_summary, c("location", "area"))
+  expect_named(simulation_summary, c("location", "area", "reference", "n_sim"))
 
-  # non-finite MSE values are dropped from the mean and counted as invalid
-  expect_identical(simulation_summary$location$mse$n_sim, 2L)
-  expect_identical(simulation_summary$location$mse$n_valid, 1)
-  expect_identical(simulation_summary$location$mse$MSE_mean, 0.12)
-  expect_true(is.na(simulation_summary$location$mse$MSE_sd))
-  expect_equal(simulation_summary$area$mse$MSE_mean, 0.15)
-  expect_equal(simulation_summary$area$mse$MSE_sd, sd(c(0.12, 0.18)))
+  # Non-finite mean squared errors are left out of the average and its count.
+  location <- simulation_summary$location$measures
+  expect_identical(location$n, 1L)
+  expect_identical(location$mse, 0.12)
+  expect_true(is.na(location$mse_se))
+  expect_identical(location$rmse, sqrt(0.12))
+  expect_true(is.na(location$rmse_se))
+  area <- simulation_summary$area$measures
+  expect_equal(area$mse, 0.15)
+  expect_equal(area$mse_se, sd(c(0.12, 0.18)) / sqrt(2))
+  expect_equal(area$rmse_se, area$mse_se / (2 * sqrt(0.15)))
+  # One model has no differences.
+  expect_null(simulation_summary$location$differences)
+  expect_identical(simulation_summary$reference, "model")
 
   model_summary <- simulation_summary$location$classify$model
   expect_identical(model_summary$classify_res$Class, c("low", "high"))
@@ -702,6 +709,59 @@ test_that("summary.RiskMap_assess_simulation summarises MSE and classification",
 
   assessment$objective$location$mse <- c(0.12, 0.18)
   expect_error(summary(assessment), "must be a matrix")
+})
+
+test_that("summary() of an assessment gives paired differences from the reference", {
+  measures <- list(
+    mse = rbind(a = c(0.010, 0.020, 0.015, NA),
+                b = c(0.012, 0.025, 0.016, 0.030)),
+    bias = rbind(a = c(0.01, -0.02, 0.00, NA),
+                 b = c(0.02, -0.01, 0.01, 0.02)),
+    coverage = rbind(a = c(0.9, 0.8, 1, NA), b = c(1, 0.9, 1, 0.7)),
+    width = rbind(a = c(0.3, 0.2, 0.4, NA), b = c(0.5, 0.4, 0.5, 0.6))
+  )
+  for (name in names(measures)) {
+    colnames(measures[[name]]) <- paste0("sim_", 1:4)
+  }
+  assessment <- structure(
+    list(objective = list(location = measures), n_sim = 4L,
+         spatial_scale = "location", n_units = c(location = 10L),
+         level = 0.9),
+    class = "RiskMap_assess_simulation"
+  )
+
+  by_default <- summary(assessment)
+  expect_identical(by_default$reference, "a")
+  expect_identical(by_default$location$measures$n, c(3L, 4L))
+  expect_equal(by_default$location$measures$bias_se,
+               c(sd(c(0.01, -0.02, 0)) / sqrt(3),
+                 sd(c(0.02, -0.01, 0.01, 0.02)) / 2))
+
+  # The failed fourth simulation of a is left out of the differences.
+  difference <- by_default$location$differences
+  expect_identical(difference$model, "b")
+  expect_identical(difference$n, 3L)
+  x <- measures$mse["b", 1:3]
+  y <- measures$mse["a", 1:3]
+  expect_equal(difference$mse, mean(x - y))
+  expect_equal(difference$mse_se, sd(x - y) / sqrt(3))
+  expect_equal(difference$coverage, mean(c(0.1, 0.1, 0)))
+  expect_equal(difference$width_se, sd(c(0.2, 0.2, 0.1)) / sqrt(3))
+  # The root mean squared errors over the same simulations, with the standard
+  # error of the delta method.
+  expect_equal(difference$rmse, sqrt(mean(x)) - sqrt(mean(y)))
+  gradient <- c(1 / (2 * sqrt(mean(x))), -1 / (2 * sqrt(mean(y))))
+  expect_equal(difference$rmse_se,
+               sqrt(sum(gradient * (cov(cbind(x, y)) / 3) %*% gradient)))
+
+  from_b <- summary(assessment, reference = "b")$location$differences
+  expect_identical(from_b$model, "a")
+  expect_equal(from_b$bias, -difference$bias)
+  expect_input_error(summary(assessment, reference = "c"), "reference",
+                     "must name one of the models")
+  expect_input_error(summary(assessment, reference = c("a", "b")),
+                     "reference")
+  expect_snapshot(print(summary(assessment)))
 })
 
 test_that("print.summary.RiskMap_assess_simulation formats one spatial scale", {
