@@ -36,7 +36,7 @@ checked <- assess_fit(list(a = gaussian_model, b = gaussian_no_cov_model),
                       nsim = 99, seed = 7, messages = FALSE)
 
 test_that("assess_fit() describes the observed and the simulated data", {
-  expect_s3_class(checked, "RiskMap_predictive_check")
+  expect_s3_class(checked, "RiskMap_simulation_check")
   expect_identical(names(checked$family), c("a", "b"))
   expect_identical(checked$n_locations, fixture_n)
   expect_identical(checked$observed$statistic,
@@ -134,7 +134,7 @@ test_that("a model whose covariates leave no residuals has no variogram", {
   expect_match(plot(both)$labels$y, "at or below")
   # Its summary says what is drawn, besides why the variogram is missing.
   printed <- squish(capture.output(print(summary(both))))
-  expect_match(printed, "`plot_predictive_check()` draws the distribution.",
+  expect_match(printed, "`plot_simulation_check()` draws the distribution.",
                fixed = TRUE)
   expect_match(printed, "There is no variogram, because the covariates leave no residuals")
 
@@ -304,7 +304,7 @@ test_that("binomial observations are added up only if they are individuals", {
   expect_match(curve, "The prevalences are those of the locations",
                fixed = TRUE)
   expect_match(curve, paste("There are no statistics that are numbers, and",
-                            "`plot_predictive_check()` draws the distribution."),
+                            "`plot_simulation_check()` draws the distribution."),
                fixed = TRUE)
 })
 
@@ -439,7 +439,7 @@ test_that("the distribution and the variogram are calculated if asked for", {
                          capture.output(print(alone)))))
   # Nor does its summary, which says what is drawn instead.
   expect_match(squish(capture.output(print(summary(alone)))),
-               "There are no statistics that are numbers, and `plot_predictive_check()` draws the variogram.",
+               "There are no statistics that are numbers, and `plot_simulation_check()` draws the variogram.",
                fixed = TRUE)
   # Without a table, a single blank line separates the setting from the hint.
   lines <- capture.output(print(alone))
@@ -577,7 +577,7 @@ test_that("statistics that aren't finite are left out and reported", {
   )
   expect_true(all(is.na(summary(never)[c("observed", "median", "at_or_above")])))
   expect_output(print(never), "NA")
-  expect_input_error(plot_predictive_check(never), "x", "no finite statistics")
+  expect_input_error(plot_simulation_check(never), "x", "no finite statistics")
   # A statistic that can be drawn is, without the one that can't.
   expect_warnings(
     some <- assess_fit(gaussian_model,
@@ -586,7 +586,7 @@ test_that("statistics that aren't finite are left out and reported", {
     c("isn't finite in the observed data",
       "isn't finite in some simulated datasets")
   )
-  expect_identical(unique(as.character(plot_predictive_check(some)$data$statistic)),
+  expect_identical(unique(as.character(plot_simulation_check(some)$data$statistic)),
                    "mean")
 })
 
@@ -605,7 +605,7 @@ test_that("the warnings of statistics are raised once for each model", {
 
 test_that("summary() and to_table() say where the observed values lie", {
   summarised <- summary(checked)
-  expect_s3_class(summarised, "summary.RiskMap_predictive_check")
+  expect_s3_class(summarised, "summary.RiskMap_simulation_check")
   expect_named(summarised, c("model", "statistic", "observed", "median", "lower",
                              "upper", "at_or_above", "n_not_finite"))
   expect_identical(summarised$model, rep(c("a", "b"), 4))
@@ -714,7 +714,7 @@ test_that("few locations have no variogram, or one class of it", {
   expect_warning(check <- assess_fit(fit, nsim = 19, seed = 1), "no variogram")
   expect_null(check$variogram)
   expect_output(print(check), "2\\s+locations")
-  expect_input_error(plot_predictive_check(check, type = "variogram"), "x",
+  expect_input_error(plot_simulation_check(check, type = "variogram"), "x",
                      "no variogram, because no pair")
   expect_warning(only <- assess_fit(fit, "variogram", nsim = 19, seed = 1),
                  "no variogram")
@@ -723,7 +723,7 @@ test_that("few locations have no variogram, or one class of it", {
   one_class <- assess_fit(fit, breaks = c(0, 1e3), nsim = 19, seed = 1)
   expect_identical(nrow(one_class$variogram), 1L)
   expect_no_message(ggplot2::ggplotGrob(
-    plot_predictive_check(one_class, type = "variogram")
+    plot_simulation_check(one_class, type = "variogram")
   ))
   # As many coefficients as locations leave no residuals.
   saturated <- fit
@@ -763,8 +763,8 @@ test_that("assess_fit() checks its arguments", {
                      "share one distribution")
 })
 
-test_that("plot_predictive_check() draws the statistics", {
-  p <- plot_predictive_check(checked)
+test_that("plot_simulation_check() draws the statistics", {
+  p <- plot_simulation_check(checked)
   expect_s3_class(p, "ggplot")
   expect_s3_class(p$facet, "FacetGrid")
   expect_identical(levels(p$data$statistic), c("Mean", "SD", "Minimum", "Maximum"))
@@ -782,13 +782,13 @@ test_that("plot_predictive_check() draws the statistics", {
   )
   expect_length(p$layers, 2L)
   expect_identical(ggplot2::layer_data(plot(checked), 1), ggplot2::layer_data(p, 1))
-  one <- plot_predictive_check(checked, model = "b")
+  one <- plot_simulation_check(checked, model = "b")
   expect_s3_class(one$facet, "FacetWrap")
   expect_identical(levels(one$data$model), "b")
 })
 
-test_that("plot_predictive_check() draws the distribution and the variogram", {
-  p <- plot_predictive_check(checked, type = "variogram")
+test_that("plot_simulation_check() draws the distribution and the variogram", {
+  p <- plot_simulation_check(checked, type = "variogram")
   points <- ggplot2::layer_data(p, 3)
   expect_equal(points$y, checked$variogram$observed)
   band <- ggplot2::layer_data(p, 1)
@@ -805,7 +805,7 @@ test_that("plot_predictive_check() draws the distribution and the variogram", {
   green <- plot(checked, type = "variogram", colour = "darkblue")
   expect_true(all(ggplot2::layer_data(green, 3)$colour == "darkblue"))
 
-  p <- plot_predictive_check(checked, type = "distribution", model = "a")
+  p <- plot_simulation_check(checked, type = "distribution", model = "a")
   expect_s3_class(p$facet, "FacetNull")
   expect_identical(p$labels$x, "y")
   expect_match(p$labels$y, "observations")
@@ -821,13 +821,13 @@ test_that("plot_predictive_check() draws the distribution and the variogram", {
   expect_identical(rate$labels$x, "Rate")
 })
 
-test_that("plot_predictive_check() checks its arguments", {
-  expect_input_error(plot_predictive_check(), "x")
-  expect_input_error(plot_predictive_check(gaussian_model), "x", "assess_fit")
-  expect_input_error(plot_predictive_check(checked, type = "pit"), "type")
-  expect_input_error(plot_predictive_check(checked, model = "c"), "model")
-  expect_input_error(plot_predictive_check(checked, colour = "nocolour"), "colour")
-  expect_error(plot_predictive_check(checked, bins = 3),
+test_that("plot_simulation_check() checks its arguments", {
+  expect_input_error(plot_simulation_check(), "x")
+  expect_input_error(plot_simulation_check(gaussian_model), "x", "assess_fit")
+  expect_input_error(plot_simulation_check(checked, type = "pit"), "type")
+  expect_input_error(plot_simulation_check(checked, model = "c"), "model")
+  expect_input_error(plot_simulation_check(checked, colour = "nocolour"), "colour")
+  expect_error(plot_simulation_check(checked, bins = 3),
                class = "riskmap_error_input")
 })
 

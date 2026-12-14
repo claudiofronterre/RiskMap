@@ -248,16 +248,41 @@
         model. Their standard errors, in brackets, treat the observations as
         independent.
 
+# summary() of an assessment gives paired differences from the reference
+
+    Code
+      print(summary(assessment))
+    Output
+      -- Results of the simulation study ---------------------------------------------
+      4 simulations. Each value is an average over the simulations, with its Monte
+      Carlo standard error in brackets. Coverage is that of 90% prediction intervals.
+      
+      -- Locations (10) --------------------------------------------------------------
+      
+       Model            RMSE             Bias    Coverage           Width
+           a 0.1225 (0.0118) -0.0033 (0.0088) 90.0% (5.8) 0.3000 (0.0577)
+           b 0.1440 (0.0143)  0.0100 (0.0071) 90.0% (7.1) 0.5000 (0.0408)
+      a has results for 3 of the 4 simulations.
+      
+      Differences from a, over the 3 simulations where both have results
+       Model             RMSE             Bias   Coverage            Width
+           b +0.0104 (0.0039) +0.0100 (0.0000) +6.7 (3.3) +0.1667 (0.0333)
+      A difference of bias or coverage gives only its direction. The better bias is
+      nearer zero, and the better coverage nearer the level of the intervals.
+
 # print.summary.RiskMap_assess_simulation formats one spatial scale
 
     Code
       print(summary_object)
     Output
       -- Results of the simulation study ---------------------------------------------
+      2 simulations. Each value is an average over the simulations, with its Monte
+      Carlo standard error in brackets.
       
-      Mean squared error
-        Model n_sim n_valid MSE_mean     MSE_sd
-      1 model     2       2     0.15 0.04242641
+      -- Locations -------------------------------------------------------------------
+      
+       Model            RMSE
+       model 0.3873 (0.0387)
       
       Classification by model
       Averages over the simulations by category
@@ -278,12 +303,13 @@
       print(summary_object)
     Output
       -- Results of the simulation study ---------------------------------------------
+      2 simulations. Each value is an average over the simulations, with its Monte
+      Carlo standard error in brackets.
       
       -- Locations -------------------------------------------------------------------
       
-      Mean squared error
-        Model n_sim n_valid MSE_mean     MSE_sd
-      1 model     2       2     0.15 0.04242641
+       Model            RMSE
+       model 0.3873 (0.0387)
       
       Classification by model
       Averages over the simulations by category
@@ -300,9 +326,8 @@
       
       -- Areas -----------------------------------------------------------------------
       
-      Mean squared error
-        Model n_sim n_valid MSE_mean     MSE_sd
-      1 model     2       2     0.15 0.04242641
+       Model            RMSE
+       model 0.3873 (0.0387)
       
       Classification by model
       Averages over the simulations by category

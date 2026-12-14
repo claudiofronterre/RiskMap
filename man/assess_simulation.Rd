@@ -10,10 +10,12 @@ assess_simulation(
   spatial_scale,
   target = identity,
   aggregate = NULL,
+  weights = NULL,
   boundaries = NULL,
   label = NULL,
-  objective = if (is.null(breaks)) "mse" else c("mse", "classify"),
+  objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify"),
   breaks = NULL,
+  level = 0.95,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
   messages = getOption("RiskMap.messages", TRUE)
@@ -53,27 +55,42 @@ Details.}
 combined into the target of the area, as in \code{\link[=predict.RiskMap]{predict.RiskMap()}}: one
 of \code{"mean"}, \code{"median"}, \code{"sum"}, \code{"min"} and \code{"max"}, or a function
 that receives a location-by-draw matrix and the location weights and
-returns one number for each draw. Locations have equal weights.
-Required only when \code{spatial_scale} includes \code{"area"}.}
+returns one number for each draw. Required only when \code{spatial_scale}
+includes \code{"area"}.}
 
-\item{boundaries}{An \code{sf} object containing only POLYGON or MULTIPOLYGON geometries, required if \code{spatial_scale} includes \code{"area"}.}
+\item{weights}{\code{NULL} for locations weighted only by their coverage of the
+area, or the name of a numeric column of the prediction grid of
+\code{simulation} with non-negative weights of the locations, such as their
+population, as \code{weights} of \code{\link[=predict.RiskMap]{predict.RiskMap()}}. Used only when
+\code{spatial_scale} includes \code{"area"}, and an error with \code{aggregate = "min"}
+or \code{"max"}, which they don't affect.}
+
+\item{boundaries}{An \code{sf} object containing only POLYGON or MULTIPOLYGON
+geometries that don't overlap, required if \code{spatial_scale} includes
+\code{"area"}.}
 
 \item{label}{The name of the column of \code{boundaries} that holds distinct
 names of the areas. If \code{NULL}, the areas are named \code{"reg1"}, \code{"reg2"}
 and so on, in a column \code{"region"}.}
 
-\item{objective}{The measures of predictive performance, \code{"mse"} for the
-mean squared error of the predictive mean, \code{"classify"} for the
-classification into the classes of \code{breaks}, or both. By default the
-mean squared error, and the classification as well when \code{breaks} are
-given.}
+\item{objective}{The measures of predictive performance, one or more of
+\code{"mse"}, the mean squared error of the predictive mean, \code{"bias"}, its mean
+error, \code{"coverage"}, the share of true values within the prediction
+intervals at \code{level} and the mean width of those intervals, and
+\code{"classify"}, the classification into the classes of \code{breaks}. By default
+every measure that the other arguments allow, so the classification only
+when \code{breaks} are given.}
 
 \item{breaks}{A numeric vector of at least three finite, increasing class
 boundaries for classification, as in \code{\link[=plot_prediction]{plot_prediction()}}. A class includes
 its upper boundary, the lowest class also includes the first boundary, and
 values beyond the boundaries belong to the end classes, so every value has
 a class. Required if \code{objective} includes \code{"classify"}, which it does by
-default when \code{breaks} are given.}
+default when \code{breaks} are given, and an error otherwise.}
+
+\item{level}{Number strictly between zero and one giving the probability
+covered by the prediction intervals, as in \code{\link[=predict.RiskMap]{predict.RiskMap()}}. Used only
+when \code{objective} includes \code{"coverage"}, and an error if given otherwise.}
 
 \item{control_mcmc}{A control object for MCMC sampling, created with \code{set_control_mcmc()}. Default is \code{set_control_mcmc()}.}
 
@@ -90,8 +107,9 @@ Defaults to the option \code{RiskMap.messages}, or \code{TRUE} if it is not set.
 A list of class \code{RiskMap_assess_simulation}:
 \describe{
 \item{objective}{One element per requested \code{spatial_scale}
-(\code{"location"} and/or \code{"area"}), each holding \code{mse}, a matrix with one row per
-model and one column per simulation, and/or \code{classify}, the
+(\code{"location"} and/or \code{"area"}). Each holds, for the measures of
+\code{objective}, the matrices \code{mse}, \code{bias}, \code{coverage} and \code{width}, with one
+row per model and one column per simulation, and \code{classify}, the
 classification metrics of each model and simulation.}
 \item{fits}{A data frame with one row per model and simulation, giving
 the \code{status} of the fit (\code{"ok"} or \code{"failed"}), the error \code{message} of a
@@ -101,6 +119,11 @@ no maximum of the likelihood, is \code{"ok"} and has results.}
 estimates, one row per simulation.}
 \item{n_sim, spatial_scale}{The number of simulations and the spatial
 scales assessed.}
+\item{n_units}{The number of locations and of areas assessed, named by
+spatial scale.}
+\item{level}{The level of the prediction intervals, when \code{objective}
+includes \code{"coverage"}.}
+\item{weights}{The name of the column of weights, when given.}
 }
 }
 \description{
@@ -128,6 +151,17 @@ coordinates share it. Binomial, Poisson and negative binomial candidates are
 refitted with the denominators or exposures of the generating model, whatever
 their own.
 
+The measures are computed for each simulation and model over the locations
+or areas assessed. The mean squared error and the bias average the squared
+and the plain differences between the predictive mean and the true target.
+The coverage is the share of true targets within their equal-tailed
+prediction intervals, which are computed from the predictive draws as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}}, and the width is the mean width of those intervals.
+A bias near zero can hide errors of opposite sign, and intervals that are
+too wide also cover, so bias goes with the mean squared error and coverage
+with width. \link[=summary.RiskMap_assess_simulation]{summary()} averages each
+measure over the simulations.
+
 For classification, the true class of a location or area is the class of its
 true target, and the predicted class is the most probable one, which holds
 the largest share of the predictive draws, with ties going to the lowest
@@ -140,11 +174,25 @@ monotone, so a target defined on the linear predictor of a given link can
 be written as a function of the mean, as \code{\link[=qlogis]{qlogis()}} gives the logit scale.
 
 The target of an area is \code{aggregate} applied to the targets at the grid
-locations that fall within it, with equal weight, unlike the exact
-fractional coverage used by \code{\link[=predict.RiskMap]{predict.RiskMap()}} with \code{boundaries}. Areas
-without grid locations are left out of the area-level assessment, with a
-warning. Predictive draws are joint within each area, which is all that
-area-level targets need.
+locations within it, which are assigned and weighted as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}} with \code{boundaries}. A cell of a grid from
+\code{\link[=create_grid]{create_grid()}} counts in each area by the fraction of the cell within it,
+and another location counts whole in the area that contains it. With
+\code{weights}, these fractions are multiplied by the weights of the locations,
+so that for \code{aggregate = "mean"} the target of an area \eqn{A} is
+\deqn{T(A) = \frac{\sum_i w_i c_{iA} T(x_i)}{\sum_i w_i c_{iA}},}
+where \eqn{w_i} is the weight of location \eqn{x_i} and \eqn{c_{iA}} the
+fraction of its cell within \eqn{A}. The true target and the predictive
+draws of an area are aggregated with the same weights. Areas without grid
+locations are left out of the area-level assessment, with a warning, and so
+are those whose locations have a total weight of zero when \code{aggregate} is
+\code{"mean"}, \code{"median"} or \code{"sum"}. Predictive draws are joint within each
+area, which is all that area-level targets need, and areas that share a
+location are drawn jointly. The cells of a grid from \code{\link[=create_grid]{create_grid()}} that
+cross the boundaries between neighbouring areas join them, so that the
+areas of a country are usually drawn jointly over all their cells, whose
+covariance matrix then sets the memory and time of each prediction, as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}}.
 
 Each simulation has its own seed, derived from \code{seed} or, without one,
 from the current random number generator state, and shared by all models

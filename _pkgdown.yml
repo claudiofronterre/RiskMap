@@ -179,9 +179,9 @@ reference:
     contents:
       - assessment
       - assess_fit
-      - print.RiskMap_predictive_check
-      - summary.RiskMap_predictive_check
-      - plot_predictive_check
+      - print.RiskMap_simulation_check
+      - summary.RiskMap_simulation_check
+      - plot_simulation_check
       - create_test_sets
       - print.RiskMap_test_sets
       - plot_test_sets

@@ -1902,18 +1902,23 @@ pairs are now in internal functions that both use, with no change to
 simulations are kept only with `return_simulations = TRUE`. `summary()` gives the
 observed value, the median and the 95% interval of the simulated ones and the
 proportion at or above the observed one, `to_table()` tabulates them, and
-`plot_predictive_check()`, or `plot()`, draws the statistics, the distribution or
+`plot_simulation_check()`, or `plot()`, draws the statistics, the distribution or
 the variogram, by default the first of them that was calculated. There is no test and no mark that a model passes. An observed
 statistic is unusual when it is outside the 95% interval. The proportion at or
 above it counts ties, so it can be 1 for a value that isn't unusual.
 - The printed check and its summary don't say whether the observed distribution
 and variogram are inside their joint envelopes, which depends on how wide the
-envelopes are (#416). `plot_predictive_check()` draws them, and the `outside`
+envelopes are (#416). `plot_simulation_check()` draws them, and the `outside`
 columns of `$distribution` and `$variogram` record where the observed curve is.
 The printed summary of a check without statistics that are numbers says what
-`plot_predictive_check()` draws. It says that the prevalences are those of the
+`plot_simulation_check()` draws. It says that the prevalences are those of the
 locations when the denominators are all 1, and nothing about them otherwise.
 - `?assessment` says which function answers which question about a model.
+- The check by simulation of `assess_fit()` is called a simulation check, as in the MBG
+book, because it draws new surfaces from the model and doesn't use its predictions.
+`plot_predictive_check()` is now `plot_simulation_check()`, and the class of the
+result `RiskMap_simulation_check` instead of `RiskMap_predictive_check`, so results
+saved by earlier release candidates need `assess_fit()` again.
 
 ## Cross validation
 
@@ -2307,6 +2312,53 @@ and their `colour` argument changes it.
   `breaks` still stops, and a call that gives `objective` or `breaks` has the
   same results as before. Every call in the tests and the golden battery
   gave `objective`, and the example of the help page now leaves it out.
+- `assess_simulation()` takes `"bias"` and `"coverage"` in `objective`, and
+  `level`, the level of the prediction intervals, as in `predict()` (#433).
+  The bias is the mean difference between the predictive mean and the truth,
+  the coverage the share of true values within the equal-tailed intervals of
+  `predict()`, and `width` their mean width, each a matrix of models by
+  simulations like `mse`. The default of `objective` is every measure that the
+  other arguments allow, `c("mse", "bias", "coverage")` and `"classify"` when
+  `breaks` are given, where it was `"mse"`. `breaks` with an `objective`
+  without `"classify"` stop, where they were ignored, and so does `level` with
+  one without `"coverage"`. The result records `n_units`, the number of
+  locations and of areas assessed, and `level`, which `print()` gives.
+  `summary()` takes `reference`, the first model by default, and gives for each
+  scale `measures`, the average of each measure over the simulations with its
+  Monte Carlo standard error, and the root mean squared error, and
+  `differences`, the average paired difference of each other model from the
+  reference over the simulations where both have results, with its standard
+  error and the delta method for the root mean squared error. It gave the mean
+  and standard deviation of the mean squared error (`MSE_mean`, `MSE_sd`) with
+  `n_sim` and `n_valid`. The classification is summarised as before.
+- `assess_simulation()` assigns the locations of the prediction grid to the
+  areas and weights them as `predict()` does with `boundaries` (#435). A cell of
+  a grid from `create_grid()` counts in each area by the fraction of the cell
+  within it, and another location counts whole in the area that contains it, or
+  in the first when it lies on a shared edge. The locations were assigned with
+  `st_intersects()` and had equal weights, so a cell counted whole in the area
+  that contained its centre, and not at all when its centre was outside every
+  area, and a location on a shared edge counted in both areas. `weights`, the
+  name of a column of the prediction grid, multiplies the weights of the
+  locations, for example by population, for the true targets and the
+  predictive draws alike. It stops when `spatial_scale` doesn't include
+  `"area"`, when the column is missing or has negative or missing values, and
+  when no area has a positive total weight, and with `aggregate = "min"` or
+  `"max"`, which weights don't affect. An area whose locations have a total
+  weight of zero is left out with a warning when `aggregate` is `"mean"`,
+  `"median"` or `"sum"`, as is one without locations. Overlapping polygons
+  stop, as in `predict()`, where they shared their locations. A grid from
+  `create_grid()` with a cell more than once stops, and locations on a regular
+  grid that has lost its cells give the message of `predict()` that each counts
+  whole. The result records `weights`, which `print()` and the summary give.
+  Area results change where cells cross the boundaries of areas or locations
+  lie on their edges. The blocks of joint draws follow the areas, so when they
+  change the draws of other areas and locations change as well. Cells that
+  cross the boundaries between neighbouring areas join them into one block, so
+  the areas of a country are usually drawn jointly over all their cells, as in
+  `predict()`, where the blocks were the single areas. Each prediction then
+  factorises the covariance matrix of all the cells, which for about 4,000
+  cells took about 5 seconds.
 - In the classification of `assess_simulation()` the lowest class includes the
   first break and values beyond the breaks belong to the end classes, for the
   truth and for the draws, as in the maps of `plot_prediction()`. A true value

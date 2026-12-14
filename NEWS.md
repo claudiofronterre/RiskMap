@@ -100,7 +100,7 @@ in the source repository.
 - `assess_fit()` shows whether a model could have produced the data. It compares
   statistics of the data, their distribution and the variogram of the residuals
   from the covariates with those of datasets simulated from the model, which
-  `plot_predictive_check()` draws. The statistics can be given by name or as
+  `plot_simulation_check()` draws. The statistics can be given by name or as
   functions. `?assessment` says which function answers which question about a
   model.
 - `assess_prediction()` compares models by spatial cross-validation, on the test
@@ -137,6 +137,15 @@ in the source repository.
   `breaks` are given, every value belongs to a class, those beyond the `breaks`
   to the end classes, covariates can have any name, and a prediction at a
   sampled location uses what the data say about its nugget.
+- `assess_simulation()` also assesses the bias of the predictive mean and the
+  coverage and width of prediction intervals at `level`, by default with every
+  measure that its arguments allow, and `summary()` gives each average with its
+  Monte Carlo standard error and the differences of the models from
+  `reference` over the same simulations (#433).
+- In `assess_simulation()` the locations of an area are assigned and weighted as
+  in `predict()`, so a cell of a grid from `create_grid()` counts by its share
+  within each area, `weights` weights them, for example by population, and
+  overlapping polygons stop (#435).
 
 ### Plots, printing and messages
 
