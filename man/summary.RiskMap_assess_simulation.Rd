@@ -50,8 +50,10 @@ areas, and \code{fits}, the number of model fits (\code{n}), of failed fits
 \description{
 Averages the measures of an assessment from
 \code{\link[=assess_simulation]{assess_simulation()}} over the simulations, with their Monte Carlo
-standard errors, and compares each model with a reference model over the
-simulations where both have a result.
+standard errors, compares each model with a reference model over the
+simulations where both have a result, and pools the tables of the
+classification and of the decisions on exceeding thresholds over the
+simulations.
 }
 \details{
 The Monte Carlo standard error of an average over \eqn{n}

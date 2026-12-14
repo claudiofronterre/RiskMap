@@ -3712,9 +3712,10 @@ assess_simulation <- function(simulation,
   if (want_exceedance) {
     # The lowest class of the exceedance probability includes 0.
     n_decisions <- length(probability_breaks) - 1L
+    break_labels <- prediction_threshold_label(probability_breaks)
     decision_labels <- paste0(c("[", rep("(", n_decisions - 1L)),
-                              utils::head(probability_breaks, -1), ",",
-                              probability_breaks[-1], "]")
+                              utils::head(break_labels, -1), ",",
+                              break_labels[-1], "]")
     sides <- c("below", "above")
   }
   simulation_names <- paste0("sim_", seq_len(n_sim))
@@ -3801,7 +3802,7 @@ assess_simulation <- function(simulation,
                          dimnames = list(model_names, simulation_names))
         )
       })
-      names(store$exceedance) <- as.character(thresholds)
+      names(store$exceedance) <- prediction_threshold_label(thresholds)
     }
     store
   }
@@ -4392,8 +4393,10 @@ print.RiskMap_assess_simulation <- function(x, ...) {
 ##'
 ##' @description Averages the measures of an assessment from
 ##' [assess_simulation()] over the simulations, with their Monte Carlo
-##' standard errors, and compares each model with a reference model over the
-##' simulations where both have a result.
+##' standard errors, compares each model with a reference model over the
+##' simulations where both have a result, and pools the tables of the
+##' classification and of the decisions on exceeding thresholds over the
+##' simulations.
 ##'
 ##' @param object An object of class `RiskMap_assess_simulation`, as returned by `assess_simulation`.
 ##' @param reference The name of the model that the others are compared with.
@@ -4571,7 +4574,8 @@ summarise_objective <- function(objective, reference = NULL) {
 ##'
 ##' The ratio of the totals over the simulations with a result, with the
 ##' standard error of a ratio estimator that treats the simulations as
-##' independent clusters.
+##' independent clusters. A share to which fewer than two simulations
+##' contribute units has no standard error.
 ##'
 ##' @param numerator,denominator The counts of each simulation.
 ##' @return A vector of the `share` and its `se`.
@@ -4583,7 +4587,7 @@ pooled_share <- function(numerator, denominator) {
   n <- length(x)
   if (!n || sum(x) <= 0) return(c(share = NA_real_, se = NA_real_))
   share <- sum(y) / sum(x)
-  se <- if (n >= 2L) {
+  se <- if (sum(x > 0) >= 2L) {
     sqrt(sum((y - share * x)^2) / (n * (n - 1L))) / mean(x)
   } else {
     NA_real_
@@ -4762,7 +4766,9 @@ finite_se <- function(x) {
 ##' @description Prints the summary of an assessment from
 ##' [assess_simulation()]. For each spatial scale, it gives the average of each
 ##' measure over the simulations with its Monte Carlo standard error, the
-##' differences of the other models from the reference, and the classification.
+##' differences of the other models from the reference, the classification
+##' and, for each threshold, the Brier score and the decisions, pooled over the
+##' simulations.
 ##'
 ##' @param x An object of class `summary.RiskMap_assess_simulation`, as returned by `summary.RiskMap_assess_simulation`.
 ##' @param ... Not used, and an error if given, so that a misspelt argument
@@ -4787,13 +4793,17 @@ print.summary.RiskMap_assess_simulation <- function(x, ...) {
   averaged <- any(vapply(x[scales], function(results) {
     !is.null(results$measures) || !is.null(results$exceedance)
   }, logical(1)))
+  pooled <- any(vapply(x[scales], function(results) {
+    !is.null(results$classify) || !is.null(results$exceedance)
+  }, logical(1)))
   covered <- any(vapply(x[scales], function(results) {
     "coverage" %in% names(results$measures)
   }, logical(1)))
   introduction <- if (averaged && is.numeric(x$n_sim)) {
     out_text(paste0(
-      out_count(x$n_sim, "simulation"), ". Each value is an average over the ",
-      "simulations",
+      out_count(x$n_sim, "simulation"), ". Each measure is an average over ",
+      "the simulations",
+      if (pooled) ", and each share of a table is pooled over them",
       if (x$n_sim > 1L) ", with its Monte Carlo standard error in brackets",
       ".",
       if (covered && is.numeric(x$level)) {
@@ -4835,12 +4845,8 @@ format_objective <- function(x, reference = NULL, n_sim = NULL) {
   }
   complete <- function(n) !is.numeric(n_sim) || all(n == n_sim)
   measures <- if (!is.null(x$measures)) {
-    fewer <- if (!complete(x$measures$n)) {
-      partial <- x$measures[x$measures$n != n_sim, , drop = FALSE]
-      out_text(paste0(partial$model, " has results for ", partial$n, " of the ",
-                      n_sim, " simulations.", collapse = " "))
-    }
-    c("", text_table(measure_table_text(x$measures)), fewer)
+    c("", text_table(measure_table_text(x$measures)),
+      fewer_simulations(x$measures, n_sim))
   }
   differences <- if (!is.null(x$differences)) {
     n <- x$differences$n
@@ -4883,18 +4889,23 @@ format_objective <- function(x, reference = NULL, n_sim = NULL) {
     correct <- format_with_se(100 * classification$correct[["share"]],
                               100 * classification$correct[["se"]],
                               digits = 1L, suffix = "%")
+    pooled_over <- if (is.numeric(n_sim) && classification$n != n_sim) {
+      paste0(" Pooled over the ", classification$n, " of the ", n_sim,
+             " simulations with results.")
+    }
     c("", out_heading(paste("Classification by", model)),
       text_table(as.data.frame(columns, check.names = FALSE,
                                optional = TRUE)),
-      out_text(paste0("Correctly classified, ", correct, ".")))
+      out_text(paste0("Correctly classified, ", correct, ".", pooled_over)))
   }))
   classify <- if (length(classify)) {
     c("", out_text(paste0("The classification is pooled over the ",
                           "simulations, with standard errors in brackets.")),
       classify)
   }
-  exceedance <- unlist(lapply(x$exceedance, format_exceedance,
-                              reference = reference))
+  exceedance <- unlist(lapply(names(x$exceedance), function(label) {
+    format_exceedance(x$exceedance[[label]], reference, n_sim, label)
+  }))
   c(measures, differences, classify, exceedance)
 }
 
@@ -4902,12 +4913,14 @@ format_objective <- function(x, reference = NULL, n_sim = NULL) {
 ##'
 ##' @param x An element of the `exceedance` of one spatial scale of a summary.
 ##' @param reference The name of the reference model.
+##' @param n_sim The number of simulations.
+##' @param threshold The threshold as text.
 ##' @noRd
-format_exceedance <- function(x, reference = NULL) {
+format_exceedance <- function(x, reference = NULL, n_sim = NULL,
+                              threshold = format(x$threshold)) {
   text_table <- function(df) {
     out_capture(print(df, row.names = FALSE, right = TRUE))
   }
-  threshold <- format(x$threshold)
   decisions <- unique(x$decisions$decided)
   # Names of the decisions when there are two or three of them.
   names <- if (length(decisions) == 2L) {
@@ -4970,7 +4983,22 @@ format_exceedance <- function(x, reference = NULL) {
                     "simulations.")),
     text_table(as.data.frame(brier_columns, check.names = FALSE,
                              optional = TRUE)),
+    fewer_simulations(brier, n_sim, "over which its decisions are pooled"),
     tables)
+}
+
+##' A sentence for each model with results for fewer than all simulations
+##'
+##' @param x A data frame with the `model` and its number of simulations `n`.
+##' @param n_sim The number of simulations.
+##' @param over What the simulations with results are used for, or `NULL`.
+##' @noRd
+fewer_simulations <- function(x, n_sim, over = NULL) {
+  if (!is.numeric(n_sim) || all(x$n == n_sim)) return(NULL)
+  partial <- x[x$n != n_sim, , drop = FALSE]
+  out_text(paste0(partial$model, " has results for ", partial$n, " of the ",
+                  n_sim, " simulations", if (!is.null(over)) ", ", over, ".",
+                  collapse = " "))
 }
 
 ##' The measures of a summary as a table of text

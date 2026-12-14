@@ -643,7 +643,9 @@ test_that("the tables of areas hold the values behind the measures", {
                  scores$exceedance[["1"]]$brier["model", j])
   }
   # Locations keep no table.
-  expect_null(result$locations)
+  expect_named(result, c("objective", "areas", "area_decisions", "fits",
+                         "estimates", "n_sim", "spatial_scale", "n_units",
+                         "level", "probability_breaks"), ignore.order = TRUE)
 })
 
 test_that("arguments that the objective doesn't use stop", {
@@ -664,6 +666,13 @@ test_that("arguments that the objective doesn't use stop", {
   expect_input_error(assess(objective = "exceedance"), "thresholds",
                      "must be given when")
   expect_input_error(assess(thresholds = c(1, 1)), "thresholds", "distinct")
+  # Thresholds equal but for rounding keep names of their own.
+  close <- assess(objective = "exceedance", thresholds = c(0.3, 0.1 + 0.2),
+                  probability_breaks = c(0, 1 / 3, 2 / 3, 1), seed = 1)
+  expect_identical(anyDuplicated(names(close$objective$location$exceedance)),
+                   0L)
+  expect_identical(dimnames(close$objective$location$exceedance[[1]]$counts)$decided,
+                   c("[0,0.3333333]", "(0.3333333,0.6666667]", "(0.6666667,1]"))
   expect_input_error(assess(thresholds = NA_real_), "thresholds")
   for (breaks in list(c(0.1, 0.5, 1), c(0, 1), c(0, 0.5, 0.5, 1),
                       c(0, 0.5, 1.2))) {

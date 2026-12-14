@@ -2300,7 +2300,11 @@ and their `colour` argument changes it.
   simulations, the share of the units on a true side given each decision, of
   the units given a decision those truly above, and the sensitivity,
   specificity, PPV and NPV of each class and the share classified correctly,
-  each with the standard error of a ratio estimator. It averaged the rates of
+  each with the standard error of a ratio estimator, which a share to which
+  fewer than two simulations contribute units doesn't have. The thresholds are
+  named as in `predict()`, with as many digits as tell them apart, and so are
+  the classes of `probability_breaks`. The print says when a model has
+  results for fewer simulations than the others. It averaged the rates of
   the simulations, `classify_res` with `n_valid` and `cc_summary`, which left
   out the simulations where a rate was undefined, such as those where no unit
   was predicted in a class, and biased the averages when that was common. An

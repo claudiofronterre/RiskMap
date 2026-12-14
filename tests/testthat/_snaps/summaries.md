@@ -254,8 +254,9 @@
       print(summary(assessment))
     Output
       -- Results of the simulation study ---------------------------------------------
-      3 simulations. Each value is an average over the simulations, with its Monte
-      Carlo standard error in brackets.
+      3 simulations. Each measure is an average over the simulations, and each share
+      of a table is pooled over them, with its Monte Carlo standard error in
+      brackets.
       
       -- Areas (20) ------------------------------------------------------------------
       
@@ -266,6 +267,7 @@
        Model     Brier score Difference from a
            a 0.1000 (0.0115)                  
            b 0.0950 (0.0050)  -0.0150 (0.0050)
+      b has results for 2 of the 3 simulations, over which its decisions are pooled.
       
       a
            Truth Decided below    Uncertain Decided above
@@ -285,7 +287,7 @@
       print(summary(assessment))
     Output
       -- Results of the simulation study ---------------------------------------------
-      4 simulations. Each value is an average over the simulations, with its Monte
+      4 simulations. Each measure is an average over the simulations, with its Monte
       Carlo standard error in brackets. Coverage is that of 90% prediction intervals.
       
       -- Locations (10) --------------------------------------------------------------
@@ -307,8 +309,9 @@
       print(summary_object)
     Output
       -- Results of the simulation study ---------------------------------------------
-      2 simulations. Each value is an average over the simulations, with its Monte
-      Carlo standard error in brackets.
+      2 simulations. Each measure is an average over the simulations, and each share
+      of a table is pooled over them, with its Monte Carlo standard error in
+      brackets.
       
       -- Locations -------------------------------------------------------------------
       
@@ -330,8 +333,9 @@
       print(summary_object)
     Output
       -- Results of the simulation study ---------------------------------------------
-      2 simulations. Each value is an average over the simulations, with its Monte
-      Carlo standard error in brackets.
+      2 simulations. Each measure is an average over the simulations, and each share
+      of a table is pooled over them, with its Monte Carlo standard error in
+      brackets.
       
       -- Locations -------------------------------------------------------------------
       

@@ -649,6 +649,9 @@ test_that("a pooled share has the standard error of a ratio estimator", {
   expect_identical(pooled_share(c(0, 0), c(0, 0)),
                    c(share = NA_real_, se = NA_real_))
   expect_identical(pooled_share(1, 2), c(share = 0.5, se = NA_real_))
+  # So does one with units from one simulation only, among several.
+  expect_identical(pooled_share(c(1, 0, 0), c(2, 0, 0)),
+                   c(share = 0.5, se = NA_real_))
 })
 
 test_that("the classification is pooled over the simulations #108", {
@@ -740,6 +743,9 @@ test_that("decisions on exceeding a threshold are pooled over the simulations", 
     ))), n_sim = 3L, spatial_scale = "area", n_units = c(area = 20L)),
     class = "RiskMap_assess_simulation"
   )
+  expect_match(squish(capture.output(print(summary(assessment)))),
+               "b has results for 2 of the 3 simulations, over which its decisions are pooled.",
+               fixed = TRUE)
   expect_snapshot(print(summary(assessment)))
 })
 
