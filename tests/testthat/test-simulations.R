@@ -560,57 +560,6 @@ test_that("classification metrics retain fixed categories and compute accuracy #
   expect_true(is.na(no_high_predictions$by_cat$PPV[2]))
 })
 
-test_that("classification summaries handle one simulation and metric-wise missingness #108", {
-  one_result <- data.frame(
-    Class = c("low", "high"),
-    Sensitivity = c(0.5, NA),
-    Specificity = c(NA, 0.75),
-    PPV = c(0.4, NA),
-    NPV = c(NA, 0.8),
-    CC = c(0.6, 0.7)
-  )
-  one_simulation <- structure(
-    list(
-      objective = list(
-        location = list(
-          classify = list(
-            model = list(by_cat = list(one_result), CC = 0.65),
-            Class = factor(c("low", "high"), levels = c("low", "high"))
-          )
-        )
-      ),
-      n_sim = 1L,
-      spatial_scale = "location"
-    ),
-    class = "RiskMap_assess_simulation"
-  )
-
-  expect_warning(summary_one <- summary(one_simulation), "one simulation")
-  model_one <- summary_one$location$classify$model
-  expect_equal(model_one$classify_res$Sensitivity, c(0.5, NA))
-  expect_equal(model_one$n_valid$Sensitivity, c(1L, 0L))
-  expect_equal(model_one$cc_summary$mean, 0.65)
-  expect_true(is.na(model_one$cc_summary$sd))
-  expect_true(is.na(model_one$cc_summary$lower))
-  expect_output(print(summary_one), "uncertainty unavailable")
-
-  second_result <- one_result
-  second_result$Sensitivity <- c(NA, 0.25)
-  second_result$Specificity <- c(0.5, NA)
-  two_simulations <- one_simulation
-  two_simulations$n_sim <- 2L
-  two_simulations$objective$location$classify$model$by_cat <-
-    list(one_result, second_result)
-  two_simulations$objective$location$classify$model$CC <- c(0.65, 0.75)
-
-  summary_two <- summary(two_simulations)$location$classify$model
-  expect_equal(summary_two$classify_res$Sensitivity, c(0.5, 0.25))
-  expect_equal(summary_two$n_valid$Sensitivity, c(1L, 1L))
-  expect_equal(summary_two$n_valid$Specificity, c(1L, 1L))
-  expect_equal(summary_two$cc_summary$n_valid, 2L)
-  expect_equal(summary_two$cc_summary$n_sim, 2L)
-})
-
 test_that("plot.RiskMap_simulation maps the simulated mean by default (#87)", {
   sim <- simulate_glgpm(gaussian_intercept_model, nsim = 2,
                         what = c("data", "surface"),

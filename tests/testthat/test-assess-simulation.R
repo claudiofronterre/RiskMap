@@ -568,6 +568,86 @@ test_that("bias, coverage and width come from the draws as in predict()", {
                fixed = TRUE)
 })
 
+test_that("decisions on exceeding a threshold count the units by truth and decision", {
+  # Draws whose exceedance probabilities of 1.5 are 10, 15, 20, 25 and 30 in
+  # 41 at the five locations, decided in the classes 1, 2, 2, 3 and 3.
+  offsets <- seq(-2, 2, length.out = 41)
+  local_mocked_bindings(
+    assessment_response_draws = function(fit, grid, include, control_mcmc,
+                                         groups = NULL) {
+      outer(seq_len(nrow(grid)) / 2, offsets, `+`)
+    },
+    .package = "RiskMap"
+  )
+  result <- assess_simulation(
+    edge_simulation, list(model = edge_model), spatial_scale = "location",
+    thresholds = c(1.5, 3), probability_breaks = c(0, 0.3, 0.6, 1), seed = 1,
+    messages = FALSE
+  )
+  truth <- simulation_assessment_data(edge_simulation)$mean_sim
+  probability <- c(10, 15, 20, 25, 30) / 41
+  decided <- c(1, 2, 2, 3, 3)
+  exceedance <- result$objective$location$exceedance
+  expect_named(exceedance, c("1.5", "3"))
+  expect_identical(dimnames(exceedance[["1.5"]]$counts)$decided,
+                   c("[0,0.3]", "(0.3,0.6]", "(0.6,1]"))
+  for (j in 1:2) {
+    above <- truth[, j] > 1.5
+    expected <- table(factor(above, c(FALSE, TRUE)), factor(decided, 1:3))
+    expect_equal(exceedance[["1.5"]]$counts["model", , , j],
+                 unclass(expected), ignore_attr = TRUE)
+    expect_equal(exceedance[["1.5"]]$brier["model", j],
+                 mean((probability - above)^2))
+  }
+  # No location is truly above 3 in these simulations.
+  expect_identical(sum(exceedance[["3"]]$counts[, "above", , ]), 0L)
+  expect_identical(result$probability_breaks, c(0, 0.3, 0.6, 1))
+  expect_match(squish(capture.output(print(result))),
+               "decisions on exceeding 1.5 and 3.", fixed = TRUE)
+})
+
+test_that("the tables of areas hold the values behind the measures", {
+  result <- assess_simulation(
+    edge_simulation, list(model = edge_model),
+    spatial_scale = c("location", "area"), aggregate = "mean",
+    boundaries = named_areas, label = "name", breaks = c(-10, 1, 10),
+    thresholds = 1, seed = 1, messages = FALSE
+  )
+  areas <- result$areas
+  expect_named(areas, c("model", "simulation", "area", "truth", "mean",
+                        "lower", "upper", "true_class", "predicted_class"))
+  expect_identical(nrow(areas), 4L)
+  expect_identical(areas$area, rep(c("west", "east"), 2))
+  by_simulation <- split(areas, areas$simulation)
+  scores <- result$objective$area
+  expect_equal(vapply(by_simulation, function(x) mean((x$mean - x$truth)^2),
+                      numeric(1)), scores$mse[1, ], ignore_attr = TRUE)
+  expect_equal(vapply(by_simulation, function(x) {
+    mean(x$lower <= x$truth & x$truth <= x$upper)
+  }, numeric(1)), scores$coverage[1, ], ignore_attr = TRUE)
+  expect_equal(vapply(by_simulation, function(x) {
+    mean(x$true_class == x$predicted_class)
+  }, numeric(1)), scores$classify$model$CC, ignore_attr = TRUE)
+
+  decisions <- result$area_decisions
+  expect_named(decisions, c("model", "simulation", "area", "threshold",
+                            "exceedance", "above", "decided"))
+  expect_identical(decisions$above, areas$truth > 1)
+  for (j in 1:2) {
+    rows <- decisions[decisions$simulation == j, ]
+    expect_equal(unclass(table(factor(rows$above, c(FALSE, TRUE)),
+                               rows$decided)),
+                 scores$exceedance[["1"]]$counts["model", , , j],
+                 ignore_attr = TRUE)
+    expect_equal(mean((rows$exceedance - rows$above)^2),
+                 scores$exceedance[["1"]]$brier["model", j])
+  }
+  # Locations keep no table.
+  expect_named(result, c("objective", "areas", "area_decisions", "fits",
+                         "estimates", "n_sim", "spatial_scale", "n_units",
+                         "level", "probability_breaks"), ignore.order = TRUE)
+})
+
 test_that("arguments that the objective doesn't use stop", {
   assess <- function(...) {
     assess_simulation(edge_simulation, list(model = edge_model),
@@ -579,6 +659,26 @@ test_that("arguments that the objective doesn't use stop", {
                      "level", "used only when")
   expect_input_error(assess(level = 1), "level")
   expect_input_error(assess(objective = c("mse", "width")), "objective")
+  expect_input_error(assess(objective = "mse", thresholds = 1), "thresholds",
+                     "used only when")
+  expect_input_error(assess(probability_breaks = c(0, 0.2, 0.8, 1)),
+                     "probability_breaks", "used only when")
+  expect_input_error(assess(objective = "exceedance"), "thresholds",
+                     "must be given when")
+  expect_input_error(assess(thresholds = c(1, 1)), "thresholds", "distinct")
+  # Thresholds equal but for rounding keep names of their own.
+  close <- assess(objective = "exceedance", thresholds = c(0.3, 0.1 + 0.2),
+                  probability_breaks = c(0, 1 / 3, 2 / 3, 1), seed = 1)
+  expect_identical(anyDuplicated(names(close$objective$location$exceedance)),
+                   0L)
+  expect_identical(dimnames(close$objective$location$exceedance[[1]]$counts)$decided,
+                   c("[0,0.3333333]", "(0.3333333,0.6666667]", "(0.6666667,1]"))
+  expect_input_error(assess(thresholds = NA_real_), "thresholds")
+  for (breaks in list(c(0.1, 0.5, 1), c(0, 1), c(0, 0.5, 0.5, 1),
+                      c(0, 0.5, 1.2))) {
+    expect_input_error(assess(thresholds = 1, probability_breaks = breaks),
+                       "probability_breaks")
+  }
 })
 
 # Areas ------------------------------------------------------------------------

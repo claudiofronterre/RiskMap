@@ -19,5 +19,7 @@ Invisibly returns \code{x}.
 Prints the summary of an assessment from
 \code{\link[=assess_simulation]{assess_simulation()}}. For each spatial scale, it gives the average of each
 measure over the simulations with its Monte Carlo standard error, the
-differences of the other models from the reference, and the classification.
+differences of the other models from the reference, the classification
+and, for each threshold, the Brier score and the decisions, pooled over the
+simulations.
 }
