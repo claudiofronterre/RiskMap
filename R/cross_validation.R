@@ -26,6 +26,10 @@
 ##'   training set. If `FALSE` (the default), they are fixed at the estimates
 ##'   from all the data, and only the predictions are conditioned on the
 ##'   training set. See Details.
+##' @param pool Logical, whether the outcomes of each group of a test set are
+##'   pooled and the pooled outcomes scored, instead of each observation. The
+##'   test sets must have groups, from `create_test_sets(groups = )`. See
+##'   "Pooled outcomes of groups".
 ##' @param control_mcmc Control settings of the predictive draws, from
 ##'   [set_control_mcmc()].
 ##' @param seed Optional non-negative integer that makes the assessment
@@ -49,7 +53,14 @@
 ##'     row of the data, `CRPS` and `SCRPS` are its scores, and `pit_lower`
 ##'     and `pit_upper` are its predictive distribution function just below
 ##'     the observation and at the observation, which are equal for Gaussian
-##'     models.}
+##'     models. With `pool = TRUE` it has a row for each model, test set and
+##'     group, with `group` instead of `row`.}
+##'   \item{predictions}{A data frame with the same rows, with the `observed`
+##'     outcome, the `mean` of its predictive distribution and its quantiles
+##'     `lower_90`, `lower_50`, `median`, `upper_50` and `upper_90`, at
+##'     probabilities 0.05, 0.25, 0.5, 0.75 and 0.95. A binomial outcome is given
+##'     as the share of positives. With `pool = TRUE` it has the number of
+##'     observations pooled, `n`.}
 ##'   \item{calibration}{A list with `area`, a data frame with one row for each
 ##'     model, its `PIT_area`, `PIT_area_expected` and `PIT_area_limit`,
 ##'     `curves`, a data frame with the calibration curve of each model and the
@@ -60,7 +71,7 @@
 ##'     observation, in a compact form from which [plot_cross_validation()]
 ##'     draws the calibration of `groups`.}
 ##'   \item{test_sets}{The test sets, of class `RiskMap_test_sets`.}
-##'   \item{refit}{The value of `refit`.}
+##'   \item{refit, pool}{The values of `refit` and `pool`.}
 ##'   \item{family}{The family of each model.}
 ##'   \item{failures}{A data frame with one row for each model and test set
 ##'     whose refit, prediction or scores failed, with columns `model`,
@@ -208,13 +219,46 @@
 ##' score \eqn{(p - y)^2} of the predictive probability \eqn{p} that
 ##' \eqn{y = 1}, and the scores still compare models.
 ##'
+##' # Pooled outcomes of groups
+##'
+##' Maps often give the prevalence or the number of cases of areas, such as
+##' districts. With test sets of groups and `pool = TRUE`, the outcomes of the
+##' observations of each group of a test set are pooled, and the predictions of
+##' the pooled outcomes are scored. The pooled outcome is the mean of the
+##' observations for a Gaussian model, the number of positives over the number
+##' tested for a binomial model, and the total count for a Poisson or negative
+##' binomial model. Its predictive distribution comes from the joint draws of
+##' the observations of the test set, so the dependence between the
+##' observations of a group counts. For a Gaussian model it is normal, with the
+##' mean and the standard deviation of the draws of the mean of the
+##' observations. For counts it is the distribution of the sum of the counts
+##' given each draw of their means, averaged over the draws, which is exact.
+##'
+##' The scores are those of the pooled outcomes, so the CRPS of a binomial
+##' model is in the units of a share of positives. [summary()][summary.RiskMap_cross_validation()]
+##' gives each group the average of its scores over the test sets that hold it
+##' out, so that it counts once, and then averages over the groups.
+##'
+##' The calibration curve is that of the PIT of the pooled outcomes, and its
+##' reference is simulated as for observations, with the pooled outcomes of
+##' the simulated datasets. Their pooled outcome is the sum of the Gaussian
+##' observations of the working model of the group, weighted by how much the
+##' expected outcome of each observation changes with its linear predictor.
+##' For counts, its PIT value is turned into a pooled count by the predictive
+##' distribution of the pooled count of the data. With few groups the band is
+##' wide and the limit high, so only large departures show.
+##' [plot_cross_validation()] with `type = "interval"` draws the predictive
+##' interval of each group with its observed outcome.
+##'
 ##' # Failures
 ##'
 ##' A failed refit or prediction does not stop the assessment. The scores of
 ##' that test set are missing and a warning reports the failures. So are those
 ##' of a test set of counts that can't be scored, because a draw of the mean is
 ##' not finite, is outside the range of the family or gives counts above
-##' \eqn{2^{53}}, or because a binomial denominator is not a whole number.
+##' \eqn{2^{53}}, or because a binomial denominator is not a whole number, and
+##' with `pool = TRUE` of a test set whose pooled binomial or negative binomial
+##' count is spread over more than about four million counts.
 ##'
 ##' @seealso [create_test_sets()] makes the test sets. The methods for a
 ##'   cross-validation are [print()][print.RiskMap_cross_validation()],
@@ -263,6 +307,7 @@
 assess_prediction <- function(models,
                               test_sets,
                               refit = FALSE,
+                              pool = FALSE,
                               control_mcmc = set_control_mcmc(),
                               seed = NULL,
                               messages = getOption("RiskMap.messages", TRUE),
@@ -273,11 +318,15 @@ assess_prediction <- function(models,
   check_supplied(test_sets)
   models <- read_assessed_models(models)
   check_logical(refit)
+  check_logical(pool)
   check_control(control_mcmc, "set_control_mcmc")
   check_positive_integer(seed, "seed", allow_null = TRUE, allow_zero = TRUE)
   check_logical(messages)
   test_sets <- read_test_sets(test_sets, models[[1L]])
   n_sets <- length(test_sets$sets)
+  if (pool && is.null(test_sets$groups)) {
+    abort_input(c("{.arg test_sets} must have groups to pool their outcomes.", "i" = "Make the test sets with {.code create_test_sets(data, groups = )}."), arg = "test_sets")
+  }
 
   warn_shared_locations(models, test_sets)
   if (messages) {
@@ -313,7 +362,7 @@ assess_prediction <- function(models,
                       length(models) * n_sets, messages)
   assessed <- Map(function(fit, name) {
     assess_one_model(fit, name, test_sets, complete_rows, refit, control_mcmc,
-                     seeds, bar)
+                     seeds, bar, pool)
   }, models, names(models))
   progress_done(bar)
   calibrations <- Map(function(fit, name, model) {
@@ -325,12 +374,14 @@ assess_prediction <- function(models,
   warn_failed_assessments(failures, length(models) * n_sets)
   out <- list(
     scores = do.call(rbind, lapply(assessed, `[[`, "scores")),
+    predictions = do.call(rbind, lapply(assessed, `[[`, "predictions")),
     calibration = combine_calibrations(calibrations),
-    test_sets = test_sets, refit = refit,
+    test_sets = test_sets, refit = refit, pool = pool,
     family = vapply(models, `[[`, character(1), "family"),
     failures = failures
   )
   row.names(out$scores) <- NULL
+  row.names(out$predictions) <- NULL
   row.names(out$failures) <- NULL
   class(out) <- "RiskMap_cross_validation"
   if (messages) inform_binary_models(binary_models(out))
@@ -535,37 +586,64 @@ warn_failed_assessments <- function(failures, n_assessed) {
 ##'
 ##' A failed fit or prediction leaves the scores of its test set missing
 ##' instead of stopping the assessment.
-##' @return A list with `scores`, `failures` and the `predictive`
-##'   distributions of the test sets, `NULL` for one without scores.
+##' @param pool Whether the outcomes of each group of a test set are pooled.
+##' @return A list with `scores`, `predictions`, `failures` and the
+##'   `predictive` distributions of the test sets, `NULL` for one without
+##'   scores.
 ##' @noRd
 assess_one_model <- function(fit, name, test_sets, complete_rows, refit,
-                             control_mcmc, seeds, bar) {
+                             control_mcmc, seeds, bar, pool = FALSE) {
   failures <- data.frame(model = character(), test_set = integer(),
                          message = character())
   assessed <- lapply(seq_along(test_sets$sets), function(i) {
     rows <- test_sets$sets[[i]]$test
     rows <- rows[complete_rows[rows]]
+    groups <- NULL
+    if (pool) {
+      groups <- test_sets$groups[rows]
+      rows <- rows[!is.na(groups)]
+      groups <- droplevels(groups[!is.na(groups)])
+    }
     result <- if (length(rows)) tryCatch(
       score_test_set(fit, test_sets$sets[[i]]$train, rows, refit, control_mcmc,
-                     seeds[i, ]),
+                     seeds[i, ], groups),
       error = function(error) {
         failures[nrow(failures) + 1L, ] <<- list(name, i, condition_text(error))
         NULL
       }
     )
     progress_tick(bar)
-    missing <- rep(NA_real_, length(rows))
+    outcomes <- if (pool) {
+      data.frame(group = levels(groups))
+    } else {
+      data.frame(row = rows)
+    }
+    n_outcomes <- nrow(outcomes)
+    key <- cbind(data.frame(model = rep(name, n_outcomes),
+                            test_set = rep(i, n_outcomes)), outcomes)
+    missing <- rep(NA_real_, n_outcomes)
     scores <- result$scores %||%
       data.frame(CRPS = missing, SCRPS = missing, pit_lower = missing,
                  pit_upper = missing)
-    list(scores = cbind(data.frame(model = rep(name, length(rows)),
-                                   test_set = rep(i, length(rows)),
-                                   row = rows), scores),
+    predictions <- result$predictions %||%
+      missing_predictions(n_outcomes, if (pool) as.integer(table(groups)))
+    list(scores = cbind(key, scores), predictions = cbind(key, predictions),
          predictive = result$predictive)
   })
   list(scores = do.call(rbind, lapply(assessed, `[[`, "scores")),
+       predictions = do.call(rbind, lapply(assessed, `[[`, "predictions")),
        failures = failures,
        predictive = lapply(assessed, `[[`, "predictive"))
+}
+
+##' The predictions of outcomes that weren't scored, all missing
+##' @param n The number of observations pooled in each, for pooled outcomes.
+##' @noRd
+missing_predictions <- function(n_outcomes, n = NULL) {
+  columns <- c("observed", "mean", names(interval_probabilities()))
+  out <- as.data.frame(matrix(NA_real_, n_outcomes, length(columns),
+                              dimnames = list(NULL, columns)))
+  if (is.null(n)) out else cbind(data.frame(n = n), out)
 }
 
 ##' The calibration of one model, with the reference of a correct model
@@ -599,13 +677,18 @@ calibrate_one_model <- function(fit, name, assessed, test_sets, refit, seeds,
 ##'
 ##' @param train,rows The training and test rows of the data.
 ##' @param seeds The seeds of the test set.
+##' @param groups The group of each test row, a factor whose levels are the
+##'   groups of the test set, to score their pooled outcomes, or `NULL`.
 ##' @return A list with the `scores` of the test observations and their
 ##'   `predictive` distributions, for `calibration_reference()`. These are a list
 ##'   with the `rows` and the distribution of each observation, its `mean` and
 ##'   `sd`, or the `distributions` of counts, with their `units_m` and the
-##'   `parameters` of the family.
+##'   `parameters` of the family. Pooled outcomes have the distributions of
+##'   the groups instead, and the `pool` they come from. The `predictions`
+##'   are those of `observation_predictions()` or `score_pooled_test_set()`.
 ##' @noRd
-score_test_set <- function(fit, train, rows, refit, control_mcmc, seeds) {
+score_test_set <- function(fit, train, rows, refit, control_mcmc, seeds,
+                           groups = NULL) {
   conditioned <- if (refit) {
     refit_on_rows(fit, train, control_mcmc, seeds$prediction)
   } else {
@@ -619,13 +702,26 @@ score_test_set <- function(fit, train, rows, refit, control_mcmc, seeds) {
     link <- link + measurement_noise(conditioned, length(link), seeds$noise)
   }
   # A Gaussian fit stores no link, so its identity comes from the family.
-  means <- (fit$link_function$inv %||% traits$inverse_link)(link)
+  inverse_link <- fit$link_function$inv %||% traits$inverse_link
+  means <- inverse_link(link)
   dim(means) <- dim(link)
   y <- fit$y[rows]
-  scored <- if (traits$discrete) {
-    score_counts(y, assessed_denominators(fit)[rows], means, parameters, traits)
+  units_m <- assessed_denominators(fit)[rows]
+  if (!is.null(groups)) {
+    scored <- score_pooled_test_set(y, units_m, means, link, groups,
+                                    inverse_link, parameters, traits)
+    scored$predictions <- cbind(
+      data.frame(n = lengths(scored$predictive$pool$members, use.names = FALSE)),
+      scored$predictions
+    )
   } else {
-    score_gaussian(y, means)
+    scored <- if (traits$discrete) {
+      score_counts(y, units_m, means, parameters, traits)
+    } else {
+      score_gaussian(y, means)
+    }
+    scored$predictions <- observation_predictions(scored, y, units_m, means,
+                                                  traits)
   }
   scored$predictive <- c(list(rows = rows), scored$predictive)
   scored
@@ -792,7 +888,9 @@ scaled_crps <- function(crps, expected) {
 ##'
 ##' An observation in several test sets is first given the average of its
 ##' scores, so that it counts once. The scores of a model are then averaged
-##' over the observations. The differences from the reference are those of
+##' over the observations. Pooled outcomes, from `assess_prediction(pool =
+##' TRUE)`, are averaged in the same way over the groups, each with the average
+##' of its scores over the test sets that hold it out. The differences from the reference are those of
 ##' the observations that both models have scores for, and their standard error is
 ##' the standard deviation of these differences divided by the square root of
 ##' their number. It treats the observations as independent, so it is only
@@ -807,8 +905,9 @@ scaled_crps <- function(crps, expected) {
 ##'   `PIT_area`, `PIT_area_expected` and `PIT_area_limit`, and, when
 ##'   `reference` is given, `CRPS_difference`, `CRPS_se`, `SCRPS_difference` and
 ##'   `SCRPS_se`. Its
-##'   attributes include `reference`, `refit`, and for each model
-##'   `n_observations`, the number of observations with scores, `n_failed`,
+##'   attributes include `reference`, `refit`, `pooled`, and for each model
+##'   `n_observations`, the number of observations, or of groups for pooled
+##'   outcomes, with scores, `n_failed`,
 ##'   the number of failed test-set assessments, and `binary`, whether it is a
 ##'   model of binary outcomes.
 ##'
@@ -854,6 +953,8 @@ summary.RiskMap_cross_validation <- function(object, reference = NULL, ...) {
   }, integer(1))
   attr(out, "counts") <- all(families_are_discrete(object$family))
   attr(out, "binary") <- binary_models(object)
+  attr(out, "pooled") <- is_pooled(object)
+  if (is_pooled(object)) attr(out, "families") <- unname(object$family)
   class(out) <- c("summary.RiskMap_cross_validation", "data.frame")
   out
 }
@@ -881,17 +982,28 @@ check_assessed_model <- function(model, models, arg, several = FALSE,
   invisible(model)
 }
 
+##' Whether a cross-validation scores pooled outcomes of groups
+##' @noRd
+is_pooled <- function(x) isTRUE(x$pool)
+
 ##' The scores of the observations, averaged over the test sets each is in
 ##'
 ##' @return A matrix with a row for each test observation, named after its row
-##'   of the data, and a column for each model.
+##'   of the data, or for each group of pooled outcomes, named after it, in the
+##'   order of the groups, and a column for each model.
 ##' @noRd
 observation_scores <- function(object, score) {
   scores <- object$scores
   models <- object$calibration$area$model
-  rows <- sort(unique(scores$row))
+  if (is_pooled(object)) {
+    outcome <- scores$group
+    rows <- intersect(levels(object$test_sets$groups), outcome)
+  } else {
+    outcome <- scores$row
+    rows <- sort(unique(outcome))
+  }
   out <- tapply(scores[[score]],
-                list(factor(scores$row, levels = rows),
+                list(factor(outcome, levels = rows),
                      factor(scores$model, levels = models)),
                 function(values) {
                   values <- values[is.finite(values)]
@@ -989,10 +1101,19 @@ format_cv_averages <- function(x) {
   which <- if (!all(binary)) {
     paste0(" (", paste(row.names(x)[binary], collapse = ", "), ")")
   }
+  pooled <- isTRUE(attr(x, "pooled"))
+  units <- if (pooled) {
+    pooled_units(attr(x, "families"))
+  } else {
+    paste0("the response", if (isTRUE(counts)) ", which are counts")
+  }
   notes <- c(
+    if (pooled) {
+      paste0("The outcomes of each group of a test set are pooled, and each ",
+             "group counts once.")
+    },
     paste0("Lower is better for the CRPS and the SCRPS. The CRPS is in the ",
-           "units of the response", if (isTRUE(counts)) ", which are counts",
-           "."),
+           "units of ", units, "."),
     if (any(is.finite(x$PIT_area_limit) & !binary)) {
       "The PIT area of a correct model is below the limit with a probability of 95%."
     },
@@ -1003,17 +1124,36 @@ format_cv_averages <- function(x) {
     if (!is.null(reference)) {
       paste0("Differences are from ", reference, ", and negative ones are in ",
              "favour of the other model. Their standard errors, in brackets, ",
-             "treat the observations as independent.")
+             "treat the ", if (pooled) "groups" else "observations",
+             " as independent.")
     }
   )
   scored <- range(attr(x, "n_observations")[row.names(x)])
   heading <- paste0("Scores over ",
                     paste(format_count(unique(scored)), collapse = " to "),
-                    " test observation", if (scored[2L] != 1L) "s")
+                    if (pooled) " group" else " test observation",
+                    if (scored[2L] != 1L) "s")
   c(out_heading(heading),
     out_capture(print(cv_summary_table(x, digits = 4L), row.names = FALSE,
                       right = TRUE)),
     out_bullets(stats::setNames(notes, rep("i", length(notes)))))
+}
+
+##' The units of the pooled outcomes of models, as words
+##' @param families The families of the models.
+##' @noRd
+pooled_units <- function(families) {
+  units <- unique(vapply(families, function(family) {
+    traits <- family_traits(family)
+    if (!traits$discrete) {
+      "the mean of the response"
+    } else if (traits$whole_denominator) {
+      "the share of positives"
+    } else {
+      "the total count"
+    }
+  }, character(1)))
+  if (length(units) > 1L) "the pooled outcome" else units
 }
 
 ##' The summary of a cross-validation as a table of text
@@ -1128,7 +1268,11 @@ format_cross_validation <- function(x) {
              " with ", "`reference` compares the models with one of them, and ")
     },
     out_fun("plot", "plot.RiskMap_cross_validation"),
-    " draws the calibration curves or maps the scores."
+    if (is_pooled(x)) {
+      " draws the calibration curves or the predictive intervals of the groups."
+    } else {
+      " draws the calibration curves or maps the scores."
+    }
   )
   c(out_rule("Cross-validation"),
     format_cv_settings(x$refit, attr(scores, "n_failed"), before = setting),

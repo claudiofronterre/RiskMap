@@ -185,8 +185,10 @@ test_that("the result has a row for each model and test observation", {
   sets <- list(c(3, 1), list(train = 5:10, test = c(2, 3)))
   out <- assess(list(a = gaussian_no_cov_model, b = gaussian_model), sets)
   expect_s3_class(out, "RiskMap_cross_validation")
-  expect_named(out, c("scores", "calibration", "test_sets", "refit", "family",
-                      "failures"), ignore.order = TRUE)
+  expect_named(out, c("scores", "predictions", "calibration", "test_sets",
+                      "refit", "pool", "family", "failures"),
+               ignore.order = TRUE)
+  expect_false(out$pool)
   expect_named(out$scores, c("model", "test_set", "row", "CRPS", "SCRPS",
                              "pit_lower", "pit_upper"))
   expect_identical(out$scores$model, rep(c("a", "b"), each = 4))
@@ -630,4 +632,336 @@ test_that("refits keep a custom CRS", {
   out <- assess(fit, list(1:2), refit = TRUE, control_mcmc = control_mcmc,
                 seed = fixture_seed)
   expect_identical(nrow(out$failures), 0L)
+})
+
+# Pooled outcomes of groups, assess_prediction(pool = TRUE).
+
+# The probabilities of a pooled count given joint draws of the means, the
+# convolution of the counts of each draw, averaged over the draws.
+brute_force_pooled <- function(units_m, means, density, limit) {
+  out <- numeric(limit + 1)
+  for (draw in seq_len(ncol(means))) {
+    pooled <- 1
+    for (i in seq_along(units_m)) {
+      counts <- density(0:limit, units_m[i], means[i, draw])
+      pooled <- stats::convolve(pooled, rev(counts), type = "open")
+    }
+    out <- out + pmax(pooled[seq_len(limit + 1)], 0)
+  }
+  out / ncol(means)
+}
+
+test_that("pooled counts have the exact distribution of their sum", {
+  set.seed(60)
+  units_m <- c(10, 25, 3, 40)
+  check <- function(family, means, parameters, density, limit,
+                    tolerance = 1e-9) {
+    traits <- family_traits(family)
+    y <- 12
+    distribution <- pooled_count_distribution(y, units_m, means, parameters,
+                                               traits)
+    expected <- cumsum(brute_force_pooled(units_m, means, density, limit))
+    # At the counts of the distribution, which are every count but for a
+    # Poisson count above 100, whose distribution is that of one count.
+    counts <- distribution$counts[distribution$counts %in% 0:limit]
+    expect_equal(count_distribution_at(distribution, counts),
+                 expected[counts + 1], tolerance = 1e-9)
+    expect_true(all(c(y - 1, y) %in% distribution$counts))
+    if (family != "poisson") {
+      expect_identical(utils::tail(distribution$values, 1), 1)
+    }
+    expect_equal(count_crps(y, distribution),
+                 sum((expected - (0:limit >= y))^2), tolerance = tolerance)
+  }
+  probabilities <- matrix(runif(4 * 30, 0.01, 0.6), 4)
+  check("binomial", probabilities, list(),
+        function(k, n, p) dbinom(k, n, p), sum(units_m))
+  rates <- matrix(exp(rnorm(4 * 30, -1)), 4)
+  check("poisson", rates, list(),
+        function(k, n, mu) dpois(k, n * mu), 400, tolerance = 1e-4)
+  check("negative_binomial", rates, list(theta = 1.5),
+        function(k, n, mu) dnbinom(k, size = 1.5, mu = n * mu), 800)
+  # A binomial draw at p = 1/2, whose generating function is zero on the
+  # circle, and draws at 0 and 1.
+  edges <- matrix(c(0.5, 0, 1, 0.5), 4, 3)
+  check("binomial", edges, list(), function(k, n, p) dbinom(k, n, p),
+        sum(units_m))
+})
+
+test_that("the window of a pooled count can't be too wide", {
+  local_mocked_bindings(pooled_count_width_limit = function() 10)
+  expect_error(
+    pooled_count_distribution(3, c(50, 50), matrix(0.5, 2, 3), list(),
+                              family_traits("binomial")),
+    "too many counts"
+  )
+})
+
+# Six observations in three groups, a, b and c, along a line.
+pooled_data <- function(...) {
+  line_data(y = c(0.3, -0.5, 1, 2, 0.2, -1), x1 = 1:6,
+            area = c("a", "a", "b", "b", "b", "c"), ...)
+}
+
+test_that("pool = TRUE scores the means of Gaussian groups", {
+  data <- pooled_data()
+  fit <- make_assess_prediction_fit(data, "x1")
+  set.seed(61)
+  draws <- matrix(rnorm(6 * 50), 6)
+  local_mocked_bindings(predict_test_set = mock_draws(draws))
+  sets <- create_test_sets(fit, groups = data$area)
+  out <- assess(fit, sets, pool = TRUE, seed = 1)
+  expect_true(out$pool)
+  expect_named(out$scores, c("model", "test_set", "group", "CRPS", "SCRPS",
+                             "pit_lower", "pit_upper"))
+  expect_identical(out$scores$group, c("a", "b", "c"))
+  expect_identical(out$scores$test_set, 1:3)
+  members <- list(1:2, 3:5, 6)
+  pooled <- t(vapply(members, function(rows) {
+    colMeans(draws[rows, , drop = FALSE])
+  }, numeric(50)))
+  observed <- vapply(members, function(rows) mean(data$y[rows]), numeric(1))
+  mean <- rowMeans(pooled)
+  sd <- apply(pooled, 1, stats::sd)
+  expect_equal(out$scores$CRPS, normal_crps(observed, mean, sd))
+  expect_equal(out$scores$pit_lower, pnorm(observed, mean, sd))
+  expect_identical(out$scores$pit_upper, out$scores$pit_lower)
+  # The predictions of the means, with the number of observations pooled.
+  expect_named(out$predictions, c("model", "test_set", "group", "n",
+                                  "observed", "mean", "lower_90", "lower_50",
+                                  "median", "upper_50", "upper_90"))
+  expect_identical(out$predictions$n, c(2L, 3L, 1L))
+  expect_equal(out$predictions$observed, observed)
+  expect_equal(out$predictions$upper_90, qnorm(0.95, mean, sd))
+  # A group of one observation has the scores of the observation.
+  single <- assess(fit, list(6), seed = 1)
+  expect_equal(single$scores$CRPS, out$scores$CRPS[3])
+  expect_named(single$predictions, c("model", "test_set", "row", "observed",
+                                     "mean", "lower_90", "lower_50", "median",
+                                     "upper_50", "upper_90"))
+  expect_equal(single$predictions[, -(2:3)], out$predictions[3, -(2:4)],
+               ignore_attr = TRUE)
+})
+
+test_that("pool = TRUE scores the share of positives of binomial groups", {
+  data <- line_data(y = c(3, 9, 6, 2, 1), n = c(10, 12, 8, 5, 4),
+                    x1 = 1:5, area = c("a", "a", "b", "b", "b"))
+  fit <- make_probit_fit()
+  fit$data <- data
+  fit$y <- data$y
+  fit$units_m <- data$n
+  fit$coords <- sf::st_coordinates(data)
+  fit$ID_coords <- 1:5
+  fit$D <- cbind(1, 1:5)
+  set.seed(62)
+  link <- matrix(rnorm(5 * 40, -0.5, 0.6), 5)
+  local_mocked_bindings(predict_test_set = mock_draws(link),
+                        calibration_reference = independent_reference)
+  sets <- create_test_sets(fit, groups = "area")
+  out <- assess(list(probit = fit), sets, pool = TRUE, seed = 1)
+  for (k in 1:2) {
+    rows <- list(1:2, 3:5)[[k]]
+    total <- sum(data$n[rows])
+    probabilities <- brute_force_pooled(
+      data$n[rows], pnorm(link[rows, ]), function(k, n, p) dbinom(k, n, p),
+      total
+    )
+    cumulative <- cumsum(probabilities)
+    y <- sum(data$y[rows])
+    expect_equal(out$scores$CRPS[k],
+                 sum((cumulative - (0:total >= y))^2) / total,
+                 tolerance = 1e-8)
+    expect_equal(out$scores$pit_upper[k], cumulative[y + 1], tolerance = 1e-8)
+    expect_equal(out$scores$pit_lower[k], cumulative[y], tolerance = 1e-8)
+    expect_equal(out$predictions$observed[k], y / total)
+    expect_equal(out$predictions$mean[k],
+                 sum((0:total) * probabilities) / total, tolerance = 1e-8)
+    expect_equal(out$predictions$lower_90[k] * total,
+                 which(cumulative >= 0.05)[1] - 1)
+  }
+  # One binomial observation pooled alone has the scores of its share.
+  alone <- assess(list(probit = fit),
+                  create_test_sets(fit, groups = c("a", "b", "c", "d", "e")),
+                  pool = TRUE, seed = 1)
+  rows <- assess(list(probit = fit), as.list(1:5), seed = 1)
+  expect_equal(alone$scores$CRPS, rows$scores$CRPS / data$n)
+  expect_equal(alone$scores$pit_upper, rows$scores$pit_upper)
+})
+
+test_that("pool = TRUE needs test sets of groups", {
+  fit <- make_assess_prediction_fit(pooled_data(), "x1")
+  expect_input_error(assess(fit, list(1:2), pool = TRUE), "test_sets",
+                     "must have groups")
+  expect_input_error(assess(fit, create_test_sets(fit), pool = TRUE),
+                     "test_sets", "must have groups")
+  expect_input_error(assess(fit, list(1:2), pool = "yes"), "pool")
+})
+
+test_that("pooled outcomes leave out missing values, and groups without rows", {
+  data <- pooled_data()
+  data$x1[4] <- NA
+  fit <- make_assess_prediction_fit(data, "x1")
+  # Draws for the rows of the data, by their responses, which differ. Those of
+  # the row with a missing value would make a score missing.
+  draws <- matrix(rnorm(6 * 20), 6)
+  draws[4, ] <- NA
+  local_mocked_bindings(predict_test_set = function(fit, newdata, ...) {
+    draws[match(newdata$y, data$y), , drop = FALSE]
+  })
+  groups <- factor(data$area, levels = c("a", "b", "c", "empty"))
+  expect_warning(
+    out <- assess(fit, create_test_sets(fit, groups = groups), pool = TRUE),
+    "1 observation with missing values"
+  )
+  expect_identical(out$scores$group, c("a", "b", "c"))
+  expect_identical(out$predictions$n, c(2L, 2L, 1L))
+  expect_equal(out$predictions$observed[2], mean(data$y[c(3, 5)]))
+  expect_true(all(is.finite(out$scores$CRPS)))
+  # A group whose observations all have missing values has no outcome.
+  data$x1[6] <- NA
+  fit <- make_assess_prediction_fit(data, "x1")
+  expect_warning(
+    out <- assess(fit, create_test_sets(fit, groups = data$area), pool = TRUE),
+    "2 observations with missing values"
+  )
+  expect_identical(out$scores$group, c("a", "b"))
+})
+
+test_that("a group tested in several test sets counts once in the summary", {
+  data <- pooled_data()
+  fit <- make_assess_prediction_fit(data, "x1")
+  local_mocked_bindings(predict_test_set = mock_draws(matrix(rnorm(6 * 30), 6)))
+  sets <- create_test_sets(fit, groups = "area", fraction = 0.5, repeats = 3,
+                           seed = 1)
+  out <- assess(list(a = fit, b = fit), sets, pool = TRUE, seed = 1)
+  expect_identical(nrow(out$scores), 2L * 9L)
+  expect_identical(out$scores$group[1:3], c("a", "b", "c"))
+  scores <- out$scores[out$scores$model == "a", ]
+  by_group <- tapply(scores$CRPS, scores$group, mean)
+  summarised <- summary(out)
+  expect_equal(summarised["a", "CRPS"], mean(by_group))
+  expect_equal(attr(summarised, "n_observations"), c(a = 3, b = 3))
+  expect_true(attr(summarised, "pooled"))
+  printed <- squish(capture.output(print(out)))
+  expect_match(printed, "Scores over 3 groups", fixed = TRUE)
+  expect_match(printed, "The outcomes of each group of a test set are pooled, and each group counts once.", fixed = TRUE)
+  expect_match(printed, "units of the mean of the response", fixed = TRUE)
+  expect_match(printed, "predictive intervals of the groups", fixed = TRUE)
+  expect_match(squish(capture.output(print(summary(out, reference = "a")))),
+               "Scores over 3 groups", fixed = TRUE)
+  table <- to_table(out, reference = "a")
+  expect_s3_class(table, "knitr_kable")
+})
+
+test_that("a failed test set of groups leaves their scores missing", {
+  data <- pooled_data()
+  fit <- make_assess_prediction_fit(data, "x1")
+  draws <- matrix(rnorm(6 * 20), 6)
+  draws[4, 3] <- Inf
+  local_mocked_bindings(predict_test_set = mock_draws(draws))
+  sets <- create_test_sets(fit, "random", n_sets = 2, groups = "area", seed = 2)
+  expect_warning(out <- assess(fit, sets, pool = TRUE), "1 of 2 test-set")
+  failed <- out$failures$test_set
+  missing <- out$scores$test_set == failed
+  expect_true(all(is.na(out$scores$CRPS[missing])))
+  expect_true(all(is.finite(out$scores$CRPS[!missing])))
+  expect_true(all(is.na(out$predictions$median[missing])))
+  # The groups of the failed test set keep their number of observations.
+  expect_identical(sum(out$predictions$n), 6L)
+  expect_true("b" %in% out$scores$group[missing])
+})
+
+test_that("binomial groups of one binary observation are binary outcomes", {
+  data <- line_data(y = c(1, 0, 1, 1), n = 1, x1 = 1:4)
+  fit <- make_probit_fit()
+  fit$data <- data
+  fit$y <- data$y
+  fit$units_m <- data$n
+  fit$coords <- sf::st_coordinates(data)
+  fit$ID_coords <- 1:4
+  fit$D <- cbind(1, 1:4)
+  local_mocked_bindings(predict_test_set = mock_constant(0.2),
+                        calibration_reference = independent_reference)
+  one_each <- assess(list(probit = fit),
+                     create_test_sets(fit, groups = 1:4), pool = TRUE)
+  expect_true(binary_models(one_each)[["probit"]])
+  pairs <- assess(list(probit = fit),
+                  create_test_sets(fit, groups = c(1, 1, 2, 2)), pool = TRUE)
+  expect_false(binary_models(pairs)[["probit"]])
+})
+
+test_that("the observations of a group are weighted by the slope of their mean", {
+  traits <- family_traits("binomial")
+  members <- list(1:2, 3)
+  link <- matrix(c(0, 0, 2, 0, 0, 2), 3)
+  weights <- pooled_weights(members, c(10, 30, 5), link, stats::plogis,
+                            traits)
+  # The slope of the mean is p (1 - p) times the trials, the same at both rows.
+  expect_equal(weights[[1]], c(0.25, 0.75))
+  expect_identical(weights[[2]], 1)
+  gaussian <- pooled_weights(list(1:4), rep(1, 4), matrix(0, 4, 2), identity,
+                             family_traits("gaussian"))
+  expect_identical(gaussian[[1]], rep(0.25, 4))
+})
+
+test_that("the reference of pooled outcomes pools the working observations", {
+  set.seed(63)
+  n <- 12
+  fit <- make_assess_prediction_fit(line_data(y = rnorm(n), x1 = seq_len(n)),
+                                    "x1")
+  working <- working_model(fit)
+  test <- 1:6
+  pool <- list(members = list(1:2, 3:6), weights = list(c(0.5, 0.5),
+                                                        rep(0.25, 4)))
+  run <- function(pool) {
+    withr::with_seed(5, candidate_errors(
+      working, list(list(test = test, left_out = test, pool = pool)), 50,
+      n_candidates = 1L, refit = FALSE
+    ))
+  }
+  by_observation <- run(NULL)
+  pooled <- run(pool)
+  expect_identical(dim(pooled), c(2L, 50L))
+  # Independent observations of variance 1, so a group's mean has the sum of
+  # their standardised errors over the square root of their number.
+  errors <- qnorm(by_observation)
+  expect_equal(pooled[1, ], pnorm(colSums(errors[1:2, ]) / sqrt(2)))
+  expect_equal(pooled[2, ], pnorm(colSums(errors[3:6, ]) / sqrt(4)))
+})
+
+test_that("assess_prediction() pools the outcomes of fits of every family", {
+  skip_on_cran()
+  groups <- rep(c("west", "east"), length.out = fixture_n)
+  groups[order(fixture_columns$x)] <- rep(c("west", "middle", "east"),
+                                          length.out = fixture_n)
+  control <- set_control_mcmc(n_draws = 200, burnin = 100, thin = 2)
+  for (fit in list(gaussian_model, binomial_model, poisson_model)) {
+    sets <- create_test_sets(fit, groups = groups)
+    out <- assess(fit, sets, pool = TRUE, control_mcmc = control, seed = 1)
+    expect_identical(nrow(out$failures), 0L)
+    expect_identical(sort(out$scores$group), c("east", "middle", "west"))
+    expect_true(all(is.finite(out$scores$CRPS)))
+    expect_true(all(out$scores$pit_lower <= out$scores$pit_upper))
+    expect_true(is.finite(out$calibration$area$PIT_area_limit))
+    expect_identical(dim(out$calibration$simulated[[1]]), c(999L, 101L))
+    expect_true(all(out$predictions$lower_90 <= out$predictions$upper_90))
+  }
+})
+
+test_that("pooled Gaussian groups have the scores of their closed form", {
+  skip_on_cran()
+  fit <- grouped_fit()
+  control <- set_control_mcmc(n_draws = 5000, burnin = 0, thin = 1)
+  sets <- create_test_sets(fit, groups = "group")
+  out <- assess(fit, sets, pool = TRUE, control_mcmc = control, seed = 2)
+  exact <- do.call(rbind, lapply(sets$sets, function(set) {
+    prediction <- exact_prediction(fit, set$test)
+    m <- length(set$test)
+    mean <- mean(prediction$mean)
+    sd <- sqrt(sum(prediction$outcome)) / m
+    y <- mean(fit$y[set$test])
+    data.frame(crps = normal_crps(y, mean, sd), pit = pnorm(y, mean, sd))
+  }))
+  expect_equal(out$scores$CRPS, exact$crps, tolerance = 0.03)
+  expect_equal(out$scores$pit_lower, exact$pit, tolerance = 0.03)
 })

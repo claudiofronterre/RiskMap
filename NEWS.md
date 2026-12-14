@@ -115,6 +115,20 @@ in the source repository.
   nor are the limit and the band.
   `plot_cross_validation()` draws the calibration with its 95% joint band, in
   all the data or by `groups` of observations, and maps the scores.
+- Cross-validation checks predictions for areas too. `create_test_sets()` takes
+  `groups`, the name of a column of the data or a vector, such as districts, and
+  holds out one group at a time or divides the groups at random. With
+  `fraction` below 1 each test set holds out that share of the locations of its
+  groups, and leave-one-out test sets can be repeated. `assess_prediction(pool =
+  TRUE)` then scores the pooled outcome of each group of a test set, the mean
+  for Gaussian models, the positives over the tested for binomial models and the
+  total count for Poisson and negative binomial models, from the joint draws of
+  the group's observations. The distribution of a pooled count is exact, and the
+  calibration of the pooled outcomes has the band and the limit of a correct
+  model, simulated as for observations. `plot_cross_validation(type =
+  "interval")` draws the predictive interval of each group, or of each test
+  observation, with its observed value, and `groups` in
+  `plot_cross_validation()` can name a column of the data (#404).
 - `specify_glgpm()` and `simulate_glgpm()` simulate data and surfaces from a
   model, and `assess_simulation()` assesses predictions on them.
 - In `assess_simulation()` the classification is assessed by default only when

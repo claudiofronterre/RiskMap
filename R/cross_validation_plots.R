@@ -79,12 +79,13 @@ validation_map_theme <- function() {
 ##'
 ##' @description
 ##' Draws the calibration of the models of a cross-validation by
-##' [assess_prediction()], or maps their scores, as `plot()` of the result
-##' does.
+##' [assess_prediction()], maps their scores, or draws the predictive intervals
+##' of the test outcomes, as `plot()` of the result does.
 ##'
 ##' @param x The result of [assess_prediction()].
-##' @param type What to draw, the `"calibration"` of each model (the default)
-##'   or a map of a `"score"`.
+##' @param type What to draw, the `"calibration"` of each model (the default),
+##'   a map of a `"score"`, or the predictive `"interval"` of each test
+##'   outcome with its observed value.
 ##' @param style For the calibration, a `"curve"` (the default) or a
 ##'   `"histogram"`.
 ##' @param score For a map, the score to show, `"CRPS"` (the default) or
@@ -92,13 +93,15 @@ validation_map_theme <- function() {
 ##' @param reference For a map, the name of a model. The other models are then
 ##'   mapped as differences from its scores.
 ##' @param model Names of the models to include, all of them by default.
-##' @param groups For the calibration, an optional vector with the group of each
-##'   row of the data the models are fitted to, such as a region. Each model
-##'   then has a panel for each group. A factor gives the order of the groups.
+##' @param groups For the calibration, optional groups of the rows of the data
+##'   the models are fitted to, such as regions, as the name of a column of the
+##'   data or as a vector with the group of each row. Each model then has a
+##'   panel for each group. A factor gives the order of the groups.
 ##' @param bins The number of bins of a histogram, 5, 10 (the default) or 20.
 ##' @param colour For the calibration, the colour of the curves. The histograms
-##'   and the bands have paler versions of it. The maps of scores have scales of
-##'   their own and don't take it.
+##'   and the bands have paler versions of it. For the intervals, the colour of
+##'   the first model, and the others have colours of their own. The maps of
+##'   scores have scales of their own and don't take it.
 ##' @param ... For `plot()`, the arguments of `plot_cross_validation()`. For
 ##'   `plot_cross_validation()`, not used, and an error if given, so that a
 ##'   misspelt argument is not ignored. Add \pkg{ggplot2} components to the
@@ -160,10 +163,32 @@ validation_map_theme <- function() {
 ##' correct model is above its limit with a probability of 5%, so with many
 ##' groups some are above it by chance, and the band of a small group is wide.
 ##'
+##' The outcomes pooled by `assess_prediction(pool = TRUE)` are already those of
+##' groups, so their calibration is drawn without `groups`.
+##'
+##' # Predictive intervals
+##'
+##' With `type = "interval"`, each test outcome has its 50% predictive interval,
+##' the thick line, its 90% interval, the thin line, and the median of its
+##' predictive distribution, the dot, with its observed value as a cross. The
+##' models are side by side in colours of their own. The outcomes of
+##' `assess_prediction(pool = TRUE)` are those of the groups, with the name of
+##' each group on the axis, and the others are the test observations, ordered
+##' by their observed values, with their rows on the axis when there are at
+##' most 40. A binomial outcome is the share of positives. With repeated test
+##' sets each repeat has a panel, the first four of them. An observation in
+##' several test sets of a repeat has an interval for each.
+##'
+##' A cross outside the 90% interval of a model is an outcome that the model
+##' predicts poorly. A correct model has about one cross in ten outside its
+##' 90% interval, but neighbouring outcomes are poorly predicted together, so
+##' the number outside varies more than for independent outcomes.
+##'
 ##' # Scores
 ##'
 ##' A location in several test sets, or with several observations, shows the
-##' mean of its scores. The panels of the models share one colour scale, on
+##' mean of its scores. Pooled outcomes are not mapped, since they belong to
+##' groups rather than to locations, and their intervals show them. The panels of the models share one colour scale, on
 ##' which darker colours are worse scores. Few locations often have scores far
 ##' from the others, and then the maps of the models look alike, and their
 ##' differences from a `reference` tell more. Negative differences are
@@ -205,8 +230,11 @@ validation_map_theme <- function() {
 ##' plot_cross_validation(result, model = "covariate", groups = half)
 ##' # Where the model with the covariate predicts better or worse
 ##' plot_cross_validation(result, type = "score", reference = "intercept")
+##' # The predictive interval of each test observation
+##' plot_cross_validation(result, type = "interval")
 ##' @export
-plot_cross_validation <- function(x, type = c("calibration", "score"),
+plot_cross_validation <- function(x, type = c("calibration", "score",
+                                              "interval"),
                                   style = c("curve", "histogram"),
                                   score = c("CRPS", "SCRPS"),
                                   reference = NULL, model = NULL,
@@ -236,13 +264,16 @@ plot_cross_validation <- function(x, type = c("calibration", "score"),
   check_assessed_model(model, models, "model", several = TRUE)
   check_assessed_model(reference, models, "reference")
   check_plot_type(type, style, given, reference, groups)
+  check_pooled_plot(x, type, groups)
   shown <- if (is.null(model)) models else models[models %in% model]
 
   if (type == "calibration") {
     groups <- read_calibration_groups(groups, x, shown)
     plot_calibration(x, shown, groups, style, bins, colour)
-  } else {
+  } else if (type == "score") {
     plot_scores(x, shown, score, reference)
+  } else {
+    plot_intervals(x, shown, colour)
   }
 }
 
@@ -265,8 +296,29 @@ check_plot_type <- function(type, style, given, reference, groups,
       "groups"
     abort_input("{.arg {arg}} is for {.code type = \"calibration\"}.", arg = arg, call = call)
   }
-  if (given[["bins"]] && (type == "score" || style == "curve")) {
+  if (type == "interval" &&
+      (given[["style"]] || given[["score"]] || !is.null(reference) ||
+         !is.null(groups))) {
+    arg <- c("style", "score", "reference", "groups")[c(
+      given[["style"]], given[["score"]], !is.null(reference), !is.null(groups)
+    )][1L]
+    abort_input("{.arg {arg}} can't be given with {.code type = \"interval\"}.", arg = arg, call = call)
+  }
+  if (given[["bins"]] && (type != "calibration" || style == "curve")) {
     abort_input("{.arg bins} is for {.code style = \"histogram\"}.", arg = "bins", call = call)
+  }
+  invisible(TRUE)
+}
+
+##' Stop at plots that pooled outcomes don't have
+##' @noRd
+check_pooled_plot <- function(x, type, groups, call = rlang::caller_env()) {
+  if (!is_pooled(x)) return(invisible(TRUE))
+  if (type == "score") {
+    abort_input(c("Pooled outcomes can't be mapped, because they belong to groups rather than to locations.", "i" = "Use {.code type = \"interval\"} for the predictive interval of each group."), arg = "type", call = call)
+  }
+  if (!is.null(groups)) {
+    abort_input(c("{.arg groups} can't be given for pooled outcomes, which are already those of groups.", "i" = "Use {.code type = \"interval\"} for the predictive interval of each group."), arg = "groups", call = call)
   }
   invisible(TRUE)
 }
@@ -286,7 +338,8 @@ max_calibration_groups <- function() 20L
 ##' Its levels are the groups with an observation that some of the models has
 ##' scores for. The observations without a group are left out, and a message
 ##' says how many they are.
-##' @param groups As given to `plot_cross_validation()`.
+##' @param groups As given to `plot_cross_validation()`, a vector or the name
+##'   of a column of the data, which the test sets keep.
 ##' @param models The names of the models shown.
 ##' @return A factor with a value for each row of the data, or `NULL` without
 ##'   groups.
@@ -295,8 +348,18 @@ read_calibration_groups <- function(groups, x, models,
                                     call = rlang::caller_env()) {
   if (is.null(groups)) return(NULL)
   n_rows <- length(x$test_sets$location)
+  if (is_column_name(groups)) {
+    variables <- x$test_sets$variables
+    if (is.null(variables)) {
+      abort_input(c("{.arg x} doesn't have the columns of the data that the name of a column in {.arg groups} needs, because an earlier version of RiskMap made it.", "i" = "Give the group of each row as a vector, or run {.fn assess_prediction} again."), arg = "groups", call = call)
+    }
+    if (is.na(groups) || !groups %in% names(variables)) {
+      abort_input("{.arg groups} must name a column of the data the models are fitted to, and {.val {groups}} doesn't.", arg = "groups", call = call)
+    }
+    groups <- variables[[groups]]
+  }
   if (!is.atomic(groups) || !is.null(dim(groups))) {
-    abort_input("{.arg groups} must be a vector with the group of each row of the data, not {.obj_type_friendly {groups}}.", arg = "groups", call = call)
+    abort_input("{.arg groups} must be the name of a column of the data or a vector with the group of each row, not {.obj_type_friendly {groups}}.", arg = "groups", call = call)
   }
   if (length(groups) != n_rows) {
     abort_input("{.arg groups} must have a value for each row of the data, {n_rows}, not {length(groups)}.", arg = "groups", call = call)
@@ -530,6 +593,137 @@ plot_calibration_histograms <- function(calibration, models, area, banded,
     labs(y = "Density")
 }
 
+##' The largest number of models whose intervals are drawn side by side
+##' @noRd
+max_interval_models <- function() length(validation_palette()$sets)
+
+##' The largest number of repeats whose intervals have a panel each
+##' @noRd
+max_interval_repeats <- function() 4L
+
+##' The predictive intervals of the test outcomes of some models
+##'
+##' Each outcome has a row, with the intervals of the models side by side, and
+##' a repeat of the test sets has a panel.
+##' @noRd
+plot_intervals <- function(x, models, colour) {
+  predictions <- x$predictions
+  if (is.null(predictions)) {
+    abort_input(c("{.arg x} doesn't have the predictions that {.code type = \"interval\"} draws, because an earlier version of RiskMap made it.", "i" = "Run {.fn assess_prediction} again."), arg = "x")
+  }
+  predictions <- predictions[predictions$model %in% models &
+                               is.finite(predictions$median), ]
+  if (!nrow(predictions)) {
+    abort_input("{.arg x} has no predictions to draw.", arg = "x")
+  }
+  models <- models[models %in% predictions$model]
+  if (length(models) > max_interval_models()) {
+    abort_input(c("{.arg x} has {length(models)} models, and the intervals of at most {max_interval_models()} can be drawn side by side.", "i" = "Choose some of them with {.arg model}."), arg = "model")
+  }
+  families <- x$family
+  if (!is.null(names(families))) families <- families[models]
+  scales <- unique(vapply(families, outcome_scale, character(1)))
+  if (length(scales) > 1L) {
+    abort_input(c("The outcomes of the models are on different scales, so their intervals can't be drawn together.", "i" = "Choose the models of one family with {.arg model}."), arg = "model")
+  }
+  pooled <- is_pooled(x)
+  key <- if (pooled) predictions$group else as.character(predictions$row)
+  # The outcomes from the lowest observed value to the highest, the average
+  # over the test sets for an outcome tested in several.
+  observed <- tapply(predictions$observed, key, mean)
+  outcomes <- names(sort(observed))
+  repetition <- x$test_sets$repetition[predictions$test_set]
+  n_repeats <- max(x$test_sets$repetition)
+  kept <- repetition <= max_interval_repeats()
+  predictions <- predictions[kept, ]
+  key <- key[kept]
+  repetition <- repetition[kept]
+  n_models <- length(models)
+  # The models side by side, and the test sets of one outcome in one repeat
+  # beside each other too.
+  slot <- stats::ave(seq_along(key), key, repetition, predictions$model,
+                     FUN = seq_along)
+  n_slots <- n_models * max(slot)
+  index <- (match(predictions$model, models) - 1L) * max(slot) + slot
+  width <- min(0.7, 0.18 * n_slots)
+  # The first model on top, as in the legend.
+  predictions$y <- match(key, outcomes) +
+    if (n_slots > 1L) ((n_slots + 1) / 2 - index) * width / (n_slots - 1) else 0
+  predictions$model <- factor(predictions$model, levels = models)
+  predictions$repetition <- factor(paste("Repeat", repetition),
+                                   levels = paste("Repeat", seq_len(n_repeats)))
+  observed <- predictions[!duplicated(paste(key, repetition,
+                                            predictions$test_set)), ]
+  observed$y <- match(key[!duplicated(paste(key, repetition,
+                                            predictions$test_set))], outcomes)
+  colours <- stats::setNames(validation_palette(colour)$sets[seq_len(n_models)],
+                             models)
+  labelled <- pooled || length(outcomes) <= 40L
+  out <- ggplot(predictions, aes(y = .data$y, colour = .data$model)) +
+    geom_linerange(aes(xmin = .data$lower_90, xmax = .data$upper_90),
+                   linewidth = 0.45) +
+    geom_linerange(aes(xmin = .data$lower_50, xmax = .data$upper_50),
+                   linewidth = 1.5) +
+    geom_point(aes(x = .data$median), size = 1.4) +
+    geom_point(data = observed, aes(x = .data$observed, y = .data$y),
+               inherit.aes = FALSE, shape = 4, size = 2.2, stroke = 0.8,
+               colour = validation_palette()$dark) +
+    scale_colour_manual(values = colours, name = NULL) +
+    scale_y_continuous(breaks = if (labelled) seq_along(outcomes) else NULL,
+                       labels = if (labelled) outcomes else NULL,
+                       expand = expansion(add = 0.6)) +
+    labs(x = outcome_label(families[[1L]], pooled),
+         y = interval_axis_title(x, pooled, labelled),
+         subtitle = paste0("Observed outcome (\u00d7), median and 50% and 90% ",
+                           "predictive intervals")) +
+    validation_theme() +
+    theme(panel.grid.major.y = element_blank(),
+          panel.grid.minor.y = element_blank(),
+          plot.subtitle = element_text(colour = "#586271", size = 9))
+  if (outcome_scale(families[[1L]]) == "share") {
+    out <- out + scale_x_continuous(labels = scales::label_percent())
+  }
+  if (n_repeats > 1L) {
+    out <- out + facet_wrap(vars(.data$repetition))
+    if (n_repeats > max_interval_repeats()) {
+      out <- out + labs(caption = paste0("The first ", max_interval_repeats(),
+                                         " of ", n_repeats, " repeats"))
+    }
+  }
+  if (n_models == 1L) out <- out + theme(legend.position = "none")
+  out
+}
+
+##' The scale of the outcomes of a family in the predictions of a
+##' cross-validation
+##' @noRd
+outcome_scale <- function(family) {
+  traits <- family_traits(family)
+  if (!traits$discrete) "response" else if (traits$whole_denominator) "share" else
+    "count"
+}
+
+##' The title of the axis of the outcomes of an interval plot
+##' @noRd
+outcome_label <- function(family, pooled) {
+  switch(
+    outcome_scale(family),
+    response = if (pooled) "Mean of the observations of the group" else
+      "Observation",
+    share = if (pooled) "Positives over tested in the group" else
+      "Positives over tested",
+    count = if (pooled) "Total count of the group" else "Count"
+  )
+}
+
+##' The title of the axis of the test outcomes of an interval plot
+##' @noRd
+interval_axis_title <- function(x, pooled, labelled) {
+  if (pooled) return(x$test_sets$group_variable)
+  if (labelled) "Row of the data" else
+    "Test observations, by observed value"
+}
+
 ##' Maps of a score of some models, or of its differences from a reference
 ##' @noRd
 plot_scores <- function(x, models, score, reference) {
@@ -679,9 +873,11 @@ minus_labels <- function(values) {
 ##'
 ##' @details
 ##' Clusters are mapped together, with the number of each test set at its
-##' centre. Other test sets have a panel each, the first twelve of them, with
-##' the test locations in `colour` and the training locations in grey. Leave-one-out
-##' test sets are the locations themselves.
+##' centre, and so are leave-one-out test sets of whole groups. Other test sets
+##' have a panel each, the first twelve of them, with the test locations in
+##' `colour` and the training locations in grey, and a test set of one group
+##' has the name of the group as its title. Leave-one-out test sets of
+##' locations are the locations themselves.
 ##'
 ##' The distances are drawn as cumulative distributions. When the curve of the
 ##' test sets is close to that of the prediction grid, the cross-validation
@@ -726,9 +922,11 @@ plot_test_sets <- function(x, type = c("map", "distance"), grid = NULL,
   if (!is.null(grid)) {
     abort_input("{.arg grid} is for {.code type = \"distance\"}.", arg = "grid")
   }
-  if (x$method == "cluster") {
+  grouped <- !is.null(x$groups)
+  if (x$method == "cluster" ||
+      (grouped && x$method == "leave_one_out" && x$fraction == 1)) {
     plot_cluster_map(x, colours)
-  } else if (x$method == "leave_one_out") {
+  } else if (x$method == "leave_one_out" && !grouped) {
     plot_leave_one_out_map(x, colours)
   } else {
     plot_test_set_panels(x, colours)
@@ -859,7 +1057,7 @@ plot_test_set_panels <- function(x, colours, n_shown = 12L) {
   })
   data <- do.call(rbind, pieces)
   data$set <- factor(data$set, levels = shown,
-                     labels = if (n_sets > 1L) paste("Test set", shown) else "")
+                     labels = test_set_titles(x, shown))
   data$role <- factor(data$role, levels = c("Training", "Test"))
   out <- ggplot(data) +
     geom_sf(aes(colour = .data$role, size = .data$role)) +
@@ -874,6 +1072,26 @@ plot_test_set_panels <- function(x, colours, n_shown = 12L) {
   }
   if (n_sets > 1L) out <- out + facet_wrap(vars(.data$set))
   out
+}
+
+##' The titles of the panels of test sets
+##'
+##' The group that a test set holds out, with its repeat when there are
+##' several, or the number of the test set.
+##' @noRd
+test_set_titles <- function(x, shown) {
+  if (length(x$sets) == 1L) return("")
+  numbered <- paste("Test set", shown)
+  if (is.null(x$groups)) return(numbered)
+  held <- vapply(shown, function(k) {
+    group <- unique(as.character(x$groups[x$sets[[k]]$test]))
+    if (length(group) == 1L) group else NA_character_
+  }, character(1))
+  if (anyNA(held)) return(numbered)
+  if (max(x$repetition) > 1L) {
+    held <- paste0(held, ", repeat ", x$repetition[shown])
+  }
+  if (anyDuplicated(held)) numbered else held
 }
 
 ##' The distances of test locations from their training data

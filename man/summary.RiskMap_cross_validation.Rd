@@ -21,8 +21,9 @@ row for each model, named after it, and the columns \code{CRPS} and \code{SCRPS}
 \code{PIT_area}, \code{PIT_area_expected} and \code{PIT_area_limit}, and, when
 \code{reference} is given, \code{CRPS_difference}, \code{CRPS_se}, \code{SCRPS_difference} and
 \code{SCRPS_se}. Its
-attributes include \code{reference}, \code{refit}, and for each model
-\code{n_observations}, the number of observations with scores, \code{n_failed},
+attributes include \code{reference}, \code{refit}, \code{pooled}, and for each model
+\code{n_observations}, the number of observations, or of groups for pooled
+outcomes, with scores, \code{n_failed},
 the number of failed test-set assessments, and \code{binary}, whether it is a
 model of binary outcomes.
 }
@@ -41,7 +42,8 @@ The print says why. The summary still has them.
 
 An observation in several test sets is first given the average of its
 scores, so that it counts once. The scores of a model are then averaged
-over the observations. The differences from the reference are those of
+over the observations. Pooled outcomes, from \code{assess_prediction(pool = TRUE)}, are averaged in the same way over the groups, each with the average
+of its scores over the test sets that hold it out. The differences from the reference are those of
 the observations that both models have scores for, and their standard error is
 the standard deviation of these differences divided by the square root of
 their number. It treats the observations as independent, so it is only

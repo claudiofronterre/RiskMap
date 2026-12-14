@@ -8,6 +8,7 @@ assess_prediction(
   models,
   test_sets,
   refit = FALSE,
+  pool = FALSE,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
   messages = getOption("RiskMap.messages", TRUE),
@@ -26,6 +27,11 @@ or a list of the training rows, \code{train}, and the test rows, \code{test}.}
 training set. If \code{FALSE} (the default), they are fixed at the estimates
 from all the data, and only the predictions are conditioned on the
 training set. See Details.}
+
+\item{pool}{Logical, whether the outcomes of each group of a test set are
+pooled and the pooled outcomes scored, instead of each observation. The
+test sets must have groups, from \code{create_test_sets(groups = )}. See
+"Pooled outcomes of groups".}
 
 \item{control_mcmc}{Control settings of the predictive draws, from
 \code{\link[=set_control_mcmc]{set_control_mcmc()}}.}
@@ -54,7 +60,14 @@ observation. \code{model}, \code{test_set} and \code{row} identify it, with \cod
 row of the data, \code{CRPS} and \code{SCRPS} are its scores, and \code{pit_lower}
 and \code{pit_upper} are its predictive distribution function just below
 the observation and at the observation, which are equal for Gaussian
-models.}
+models. With \code{pool = TRUE} it has a row for each model, test set and
+group, with \code{group} instead of \code{row}.}
+\item{predictions}{A data frame with the same rows, with the \code{observed}
+outcome, the \code{mean} of its predictive distribution and its quantiles
+\code{lower_90}, \code{lower_50}, \code{median}, \code{upper_50} and \code{upper_90}, at
+probabilities 0.05, 0.25, 0.5, 0.75 and 0.95. A binomial outcome is given
+as the share of positives. With \code{pool = TRUE} it has the number of
+observations pooled, \code{n}.}
 \item{calibration}{A list with \code{area}, a data frame with one row for each
 model, its \code{PIT_area}, \code{PIT_area_expected} and \code{PIT_area_limit},
 \code{curves}, a data frame with the calibration curve of each model and the
@@ -65,7 +78,7 @@ each level \code{u}, and \code{simulated_pit}, the simulated values of each
 observation, in a compact form from which \code{\link[=plot_cross_validation]{plot_cross_validation()}}
 draws the calibration of \code{groups}.}
 \item{test_sets}{The test sets, of class \code{RiskMap_test_sets}.}
-\item{refit}{The value of \code{refit}.}
+\item{refit, pool}{The values of \code{refit} and \code{pool}.}
 \item{family}{The family of each model.}
 \item{failures}{A data frame with one row for each model and test set
 whose refit, prediction or scores failed, with columns \code{model},
@@ -227,6 +240,37 @@ summary still have them. In an assessment of several models this applies
 to each such model on its own. The CRPS of a binary outcome is the Brier
 score \eqn{(p - y)^2} of the predictive probability \eqn{p} that
 \eqn{y = 1}, and the scores still compare models.
+}
+
+\section{Pooled outcomes of groups}{
+Maps often give the prevalence or the number of cases of areas, such as
+districts. With test sets of groups and \code{pool = TRUE}, the outcomes of the
+observations of each group of a test set are pooled, and the predictions of
+the pooled outcomes are scored. The pooled outcome is the mean of the
+observations for a Gaussian model, the number of positives over the number
+tested for a binomial model, and the total count for a Poisson or negative
+binomial model. Its predictive distribution comes from the joint draws of
+the observations of the test set, so the dependence between the
+observations of a group counts. For a Gaussian model it is normal, with the
+mean and the standard deviation of the draws of the mean of the
+observations. For counts it is the distribution of the sum of the counts
+given each draw of their means, averaged over the draws, which is exact.
+
+The scores are those of the pooled outcomes, so the CRPS of a binomial
+model is in the units of a share of positives. \link[=summary.RiskMap_cross_validation]{summary()}
+gives each group the average of its scores over the test sets that hold it
+out, so that it counts once, and then averages over the groups.
+
+The calibration curve is that of the PIT of the pooled outcomes, and its
+reference is simulated as for observations, with the pooled outcomes of
+the simulated datasets. Their pooled outcome is the sum of the Gaussian
+observations of the working model of the group, weighted by how much the
+expected outcome of each observation changes with its linear predictor.
+For counts, its PIT value is turned into a pooled count by the predictive
+distribution of the pooled count of the data. With few groups the band is
+wide and the limit high, so only large departures show.
+\code{\link[=plot_cross_validation]{plot_cross_validation()}} with \code{type = "interval"} draws the predictive
+interval of each group with its observed outcome.
 }
 
 \section{Failures}{

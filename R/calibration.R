@@ -68,6 +68,12 @@ assess_calibration <- function(pit_lower, pit_upper, reference) {
 ##' several test sets has a PIT value in each of them, from the same simulated
 ##' datasets, as it has for the data.
 ##'
+##' Pooled outcomes of groups have the PIT value of a weighted sum of the
+##' observations of the working model in each group, with the weights of the
+##' pool (`pooled_weights()`), whose error and variance are in closed form too.
+##' For counts it is mapped to a pooled count by the predictive distribution of
+##' the pooled count of the data.
+##'
 ##' Nothing else in the assessment depends on how they are simulated.
 ##' @param fit The fit that is assessed.
 ##' @param test_sets A `RiskMap_test_sets` object.
@@ -95,7 +101,8 @@ calibration_reference <- function(fit, test_sets, predictive, n_curves, seeds,
   scored <- which(!vapply(predictive, is.null, logical(1)))
   sets <- lapply(scored, function(i) {
     list(test = predictive[[i]]$rows,
-         left_out = setdiff(seq_along(fit$y), test_sets$sets[[i]]$train))
+         left_out = setdiff(seq_along(fit$y), test_sets$sets[[i]]$train),
+         pool = predictive[[i]]$pool)
   })
   # A test observation in each row and a simulated dataset in each column.
   uniforms <- candidate_errors(working, sets, n_curves, n_candidates, refit)
@@ -344,12 +351,14 @@ radical_inverse <- function(index, base) {
 ##' coefficients beta estimated from the observations the parameters are.
 ##' @param working A working model, from `working_model()`.
 ##' @param sets A list with the `test` rows of each test set and the rows its
-##'   training set leaves out, `left_out`.
+##'   training set leaves out, `left_out`, and for pooled outcomes the `pool`,
+##'   with the positions among the test rows of the `members` of each group
+##'   and their `weights`.
 ##' @param n_simulations The number of simulated datasets.
 ##' @param n_candidates The number of candidate points.
 ##' @param refit Whether the parameters are estimated in each training set.
-##' @return A matrix with a test observation in each row, in the order of
-##'   `sets`, and a simulated dataset in each column.
+##' @return A matrix with a test observation, or a pooled outcome, in each
+##'   row, in the order of `sets`, and a simulated dataset in each column.
 ##' @noRd
 candidate_errors <- function(working, sets, n_simulations, n_candidates,
                              refit) {
@@ -358,7 +367,9 @@ candidate_errors <- function(working, sets, n_simulations, n_candidates,
   simulated <- crossprod(chol(working$covariance(working$theta)),
                          matrix(rnorm(n * n_simulations), n))
   points <- candidate_points(working, n_candidates)
-  size <- lengths(lapply(sets, `[[`, "test"))
+  size <- vapply(sets, function(set) {
+    if (is.null(set$pool)) length(set$test) else length(set$pool$members)
+  }, integer(1))
   first <- c(0L, cumsum(size))
   uniforms <- matrix(0, sum(size), n_simulations)
   best <- matrix(-Inf, if (refit) length(sets) else 1L, n_simulations)
@@ -408,11 +419,34 @@ candidate_errors <- function(working, sets, n_simulations, n_candidates,
         errors <- conditional[test, , drop = FALSE] %*%
           residual[left_out, better, drop = FALSE]
       }
-      uniforms[first[j] + seq_along(test), better] <-
-        pnorm(errors / sqrt(diag(conditional)[test]))
+      if (is.null(sets[[j]]$pool)) {
+        uniforms[first[j] + seq_along(test), better] <-
+          pnorm(errors / sqrt(diag(conditional)[test]))
+      } else {
+        combination <- pool_combination(sets[[j]]$pool, length(test))
+        spread <- sqrt(rowSums((combination %*%
+                                  conditional[test, test, drop = FALSE]) *
+                                 combination))
+        uniforms[first[j] + seq_len(size[j]), better] <-
+          pnorm((combination %*% errors) / spread)
+      }
     }
   }
   uniforms
+}
+
+##' The matrix that turns the observations of a test set into pooled outcomes
+##' @param pool The `members` of each group and their `weights`.
+##' @param n_test The number of test observations.
+##' @return A matrix with a row for each group and a column for each
+##'   observation.
+##' @noRd
+pool_combination <- function(pool, n_test) {
+  out <- matrix(0, length(pool$members), n_test)
+  for (k in seq_along(pool$members)) {
+    out[k, pool$members[[k]]] <- pool$weights[[k]]
+  }
+  out
 }
 
 ##' Coefficients of generalised least squares, from their information and score

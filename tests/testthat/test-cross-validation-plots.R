@@ -341,8 +341,10 @@ test_that("plot_cross_validation() checks the groups", {
     plot_cross_validation(x, groups = groups, ...)
   }
   expect_input_error(draw(c("a", "b")), "groups", "20, not 2")
-  expect_input_error(draw(as.list(1:20)), "groups", "must be a vector")
-  expect_input_error(draw(data.frame(a = 1:20)), "groups", "must be a vector")
+  expect_input_error(draw(as.list(1:20)), "groups",
+                     "a vector with the group of each row")
+  expect_input_error(draw(data.frame(a = 1:20)), "groups",
+                     "a vector with the group of each row")
   expect_input_error(draw(rep(NA, 20)), "groups", "no group")
   expect_input_error(draw(rep(c(NA, "a"), each = 10)), "groups", "no group")
   expect_input_error(draw(rep("a", 20), type = "score"), "groups",
@@ -651,4 +653,186 @@ test_that("plot_test_sets() checks its arguments", {
   metres$distance_units <- "m"
   expect_input_error(plot_test_sets(list(loo, metres), type = "distance"), "x",
                      "same units of distance")
+})
+
+# Pooled outcomes and predictive intervals.
+
+# A pooled cross-validation of the two Gaussian models of `cross_validation`,
+# in four groups of five locations.
+pooled_cross_validation <- function(...) {
+  groups <- c("north", "south", "east", "west")[(seq_len(fixture_n) - 1) %% 4 + 1]
+  sets <- create_test_sets(gaussian_model, groups = groups, ...)
+  assess_prediction(
+    list(model_a = gaussian_model, model_b = gaussian_no_cov_model), sets,
+    pool = TRUE, control_mcmc = set_control_mcmc(n_draws = 200, burnin = 0,
+                                                 thin = 1),
+    seed = 1, messages = FALSE
+  )
+}
+
+test_that("type = \"interval\" draws the intervals of pooled outcomes", {
+  out <- pooled_cross_validation()
+  p <- plot_cross_validation(out, type = "interval")
+  expect_s3_class(p, "ggplot")
+  expect_s3_class(p$facet, "FacetNull")
+  predictions <- out$predictions
+  ranges <- p$layers[vapply(p$layers, function(layer) {
+    inherits(layer$geom, "GeomLinerange")
+  }, logical(1))]
+  wide <- ggplot2::layer_data(p, 1)
+  narrow <- ggplot2::layer_data(p, 2)
+  expect_equal(sort(wide$xmin), sort(predictions$lower_90))
+  expect_equal(sort(wide$xmax), sort(predictions$upper_90))
+  expect_equal(sort(narrow$xmin), sort(predictions$lower_50))
+  expect_equal(sort(ggplot2::layer_data(p, 3)$x), sort(predictions$median))
+  # One cross for each group, at its observed outcome.
+  crosses <- ggplot2::layer_data(p, 4)
+  expect_identical(nrow(crosses), 4L)
+  first <- predictions[predictions$model == "model_a", ]
+  # The groups from the lowest observed outcome to the highest.
+  order <- first$group[order(first$observed)]
+  expect_equal(crosses$x[order(crosses$y)], sort(first$observed))
+  expect_identical(p$scales$get_scales("y")$labels, order)
+  # The models side by side, each in its colour, the first in `colour`.
+  expect_identical(length(unique(wide$colour)), 2L)
+  expect_true("#00857F" %in% toupper(wide$colour))
+  model_a <- wide$colour == wide$colour[which.min(wide$y)]
+  expect_true(all(abs(diff(sort(wide$y))[c(1, 3, 5, 7)] - 0.36) < 1e-8))
+  expect_identical(p$labels$x, "Mean of the observations of the group")
+  one <- plot_cross_validation(out, type = "interval", model = "model_b",
+                               colour = "black")
+  expect_identical(unique(ggplot2::layer_data(one, 1)$colour), "black")
+  expect_identical(one$theme$legend.position, "none")
+  # The share of positives of binomial outcomes is in percent.
+  binomial <- out
+  binomial$family[] <- "binomial"
+  p <- plot_cross_validation(binomial, type = "interval")
+  expect_identical(p$labels$x, "Positives over tested in the group")
+  expect_identical(p$scales$get_scales("x")$get_labels(c(0.1, 0.25)),
+                   c("10%", "25%"))
+})
+
+test_that("each repeat of the test sets has a panel of intervals", {
+  out <- pooled_cross_validation(fraction = 0.5, repeats = 6, seed = 1)
+  p <- plot_cross_validation(out, type = "interval")
+  expect_s3_class(p$facet, "FacetWrap")
+  built <- ggplot2::ggplot_build(p)
+  expect_identical(nrow(built$layout$layout), 4L)
+  expect_identical(p$labels$caption, "The first 4 of 6 repeats")
+  expect_identical(nrow(ggplot2::layer_data(p, 1)), 2L * 4L * 4L)
+})
+
+test_that("type = \"interval\" draws one interval for each test observation", {
+  p <- plot_cross_validation(cross_validation, type = "interval")
+  predictions <- cross_validation$predictions
+  expect_identical(nrow(ggplot2::layer_data(p, 1)), nrow(predictions))
+  expect_identical(p$labels$y, "Row of the data")
+  expect_identical(p$labels$x, "Observation")
+  first <- predictions[predictions$model == "model_a", ]
+  expect_identical(p$scales$get_scales("y")$labels,
+                   as.character(first$row[order(first$observed)]))
+  # Without labels for many observations.
+  many <- cross_validation
+  many$predictions <- many$predictions[rep(seq_len(nrow(predictions)), 5), ]
+  many$predictions$row <- seq_len(nrow(many$predictions))
+  many$predictions$observed <- seq_len(nrow(many$predictions))
+  p <- plot_cross_validation(many, type = "interval")
+  expect_null(p$scales$get_scales("y")$labels)
+  expect_identical(p$labels$y, "Test observations, by observed value")
+  # An observation in two test sets has two intervals beside each other.
+  twice <- cross_validation
+  extra <- twice$predictions[twice$predictions$row == 1, ]
+  extra$test_set <- 2L
+  twice$predictions <- rbind(twice$predictions, extra)
+  data <- ggplot2::layer_data(plot_cross_validation(twice, type = "interval"),
+                              1)
+  expect_identical(nrow(data), nrow(twice$predictions))
+  expect_identical(anyDuplicated(data$y), 0L)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  expect_no_warning(print(plot_cross_validation(cross_validation,
+                                                type = "interval")))
+  expect_no_warning(print(plot_cross_validation(pooled_cross_validation(),
+                                                type = "interval")))
+})
+
+test_that("the calibration of pooled outcomes is drawn, and not their scores", {
+  out <- pooled_cross_validation()
+  p <- plot_cross_validation(out)
+  expect_identical(nrow(p$data), 202L)
+  expect_true(all(is.finite(out$calibration$area$PIT_area_limit)))
+  expect_input_error(plot_cross_validation(out, type = "score"), "type",
+                     "type = \"interval\"")
+  expect_input_error(plot_cross_validation(out, groups = rep(1:2, 10)),
+                     "groups", "already those of groups")
+})
+
+test_that("plot_cross_validation() checks the arguments of intervals", {
+  draw <- function(...) {
+    plot_cross_validation(cross_validation, type = "interval", ...)
+  }
+  expect_input_error(draw(style = "curve"), "style", "type = \"interval\"")
+  expect_input_error(draw(score = "CRPS"), "score", "type = \"interval\"")
+  expect_input_error(draw(reference = "model_a"), "reference")
+  expect_input_error(draw(groups = rep(1, 20)), "groups")
+  expect_input_error(draw(bins = 10), "bins", "style = \"histogram\"")
+  # A result of an earlier version.
+  earlier <- cross_validation
+  earlier$predictions <- NULL
+  expect_input_error(plot_cross_validation(earlier, type = "interval"), "x",
+                     "earlier version")
+  # Outcomes on different scales, and too many models.
+  mixed <- cross_validation
+  mixed$family[["model_b"]] <- "poisson"
+  expect_input_error(plot_cross_validation(mixed, type = "interval"), "model",
+                     "different scales")
+  expect_s3_class(plot_cross_validation(mixed, type = "interval",
+                                        model = "model_b"), "ggplot")
+  six <- cross_validation
+  six$predictions <- do.call(rbind, lapply(1:6, function(k) {
+    transform(cross_validation$predictions[1:2, ], model = paste0("m", k))
+  }))
+  six$calibration$area <- data.frame(model = paste0("m", 1:6))
+  six$family <- stats::setNames(rep("gaussian", 6), paste0("m", 1:6))
+  expect_input_error(plot_cross_validation(six, type = "interval"), "model",
+                     "at most 5")
+})
+
+test_that("groups can be the name of a column of the data", {
+  by_name <- plot_cross_validation(cross_validation, groups = "j")
+  by_vector <- plot_cross_validation(cross_validation,
+                                     groups = gaussian_re_data$j)
+  expect_identical(ggplot2::layer_data(by_name, 3),
+                   ggplot2::layer_data(by_vector, 3))
+  expect_input_error(plot_cross_validation(cross_validation, groups = "k"),
+                     "groups", "\"k\" doesn't")
+  earlier <- cross_validation
+  earlier$test_sets$variables <- NULL
+  expect_input_error(plot_cross_validation(earlier, groups = "j"), "groups",
+                     "earlier version")
+})
+
+test_that("plot_test_sets() maps the test sets of groups", {
+  data <- plot_test_data()
+  data$area <- c("a", "b", "c", "d")[findInterval(st_coordinates(data)[, 1],
+                                                  c(0, 2.5e4, 5e4, 7.5e4))]
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  # Whole groups as clusters, with their numbers.
+  p <- plot_test_sets(create_test_sets(data, groups = "area"))
+  expect_no_warning(print(p))
+  expect_identical(p$layers[[4]]$data$label, 1:4)
+  # Parts of groups in panels titled by the group and the repeat.
+  p <- plot_test_sets(create_test_sets(data, groups = "area", fraction = 0.5,
+                                       repeats = 2, seed = 1))
+  expect_no_warning(print(p))
+  expect_identical(levels(p$data$set)[1:2], c("a, repeat 1", "b, repeat 1"))
+  p <- plot_test_sets(create_test_sets(data, groups = "area", fraction = 0.5,
+                                       seed = 1))
+  expect_identical(levels(p$data$set), c("a", "b", "c", "d"))
+  # Several groups in a test set, by number.
+  p <- plot_test_sets(create_test_sets(data, "random", n_sets = 2,
+                                       groups = "area", seed = 1))
+  expect_no_warning(print(p))
+  expect_identical(levels(p$data$set), c("Test set 1", "Test set 2"))
 })

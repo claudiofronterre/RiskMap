@@ -2167,6 +2167,64 @@ left out with a message (#430).
 - The areas and limits printed on the panels of `plot_cross_validation()` have
 three decimals, or as many as it takes, up to six, to tell each area from its
 limit.
+- `create_test_sets()` takes `groups` and `fraction` (#404). `groups` is the name
+of a column of the data, or of the data of a fit, or a vector with the group of
+each row. Leave-one-out test sets then hold out one group each, in the order of
+the levels of a factor, and `"random"` divides the groups at random into
+`n_sets`, by default 10 or the number of groups if there are fewer. A level
+without rows gives no test set, rows without a group are in every training set
+with a message, and records at one location must be in one group.
+`"cluster"` and `"spaced"` refuse groups. With `fraction` below 1 a test set
+holds out that share of the locations of each of its groups, rounded down, at
+least one, drawn at random, so a group of one location is held out whole, and
+leave-one-out test sets take `repeats`. The test sets keep `groups`,
+`group_variable`, `fraction` and `variables`, the columns of the data, which
+test sets given as rows of the data keep too. Printing names the groups, and
+`plot_test_sets()` maps leave-one-out test sets of whole groups as it maps
+clusters and gives the panels of other test sets of one group the name of the
+group.
+- `assess_prediction()` takes `pool` (#404). With `pool = TRUE` and test sets of
+groups, the outcomes of the observations of each group of a test set are pooled,
+as their mean for Gaussian models, the positives over the tested for binomial
+models and the total count for Poisson and negative binomial models, and
+`scores` has a row for each model, test set and group, with `group` for `row`.
+The predictive distribution of a pooled Gaussian outcome is normal with the mean
+and the standard deviation of the joint draws of the mean of the group. That of
+a pooled count is exact given the joint draws of the means, averaged over them.
+It is Poisson for Poisson counts. For binomial and negative binomial counts the
+product of the probability generating functions of the counts of each draw is
+computed on the unit circle and inverted by a discrete Fourier transform, over a
+window of counts that leaves less than 10^-12 outside, from Bernstein's
+inequality for binomial counts and from the quantiles of each count for negative
+binomial ones. A window of more than 2^22 counts fails the test set. The CRPS of
+a binomial group is in the units of a share of positives. On the Liberia
+counties with refitted models, the scores of 45 whole counties and of 450 halves
+of counties matched those of a separate computation by convolution within Monte
+Carlo error, and M1 with the whole of Rivercess held out has a 90% interval of
+8.2% to 22.4% against 2.0% observed, with a PIT of 0.0001.
+- The result of `assess_prediction()` has `predictions`, a data frame with the
+same rows as `scores`, the observed outcome, the mean of its predictive
+distribution and its quantiles at 0.05, 0.25, 0.5, 0.75 and 0.95, binomial
+outcomes as shares of positives, and with `pool = TRUE` the number of
+observations pooled. It has `pool` too.
+- The calibration of pooled outcomes has its reference from the same simulated
+datasets of the Gaussian working model as that of observations. The pooled
+outcome of a group of a simulated dataset is a weighted sum of its working
+observations, with the weight of each the derivative of its expected outcome with
+respect to its linear predictor averaged over the joint draws, and its PIT value
+comes from the closed form of the prediction error of the sum. For counts it is
+mapped to a pooled count by the predictive distribution of the pooled count of
+the data.
+- `summary()` of a pooled cross-validation gives each group the average of its
+scores over the test sets that hold it out and averages over the groups, and its
+print says that the outcomes are pooled and gives their units.
+- `plot_cross_validation()` takes `type = "interval"`, which draws the 50% and
+90% predictive intervals and the median of each test outcome, the groups of a
+pooled cross-validation or the test observations, with its observed value, the
+models side by side in colours of their own and a panel for each of the first
+four repeats. Pooled outcomes are not mapped, and their calibration is drawn
+without `groups`. `groups` can be the name of a column of the data, which the
+test sets keep.
 - The plots of assessments are green (`#00857F` and paler versions of it) by default,
 and their `colour` argument changes it.
 - spatialEco and spatialsample are no longer suggested.
