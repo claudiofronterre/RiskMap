@@ -60,6 +60,8 @@
 <span>  thresholds <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  probability_breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  parameter_uncertainty <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  parameter_draws <span class="op">=</span> <span class="fl">50L</span>,</span>
 <span>  control_mcmc <span class="op">=</span> <span class="fu"><a href="set_control_mcmc.html">set_control_mcmc</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  messages <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"RiskMap.messages"</span>, <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -180,6 +182,21 @@ covered by the prediction intervals, as in <code><a href="predict.RiskMap.html">
 when <code>objective</code> includes <code>"coverage"</code>, and an error if given otherwise.</p></dd>
 
 
+<dt id="arg-parameter-uncertainty">parameter_uncertainty<a class="anchor" aria-label="anchor" href="#arg-parameter-uncertainty"></a></dt>
+<dd><p><code>FALSE</code> (the default) for predictions at the
+estimated parameters of each refit, <code>TRUE</code> for predictions that also
+reflect the uncertainty of the estimates of every model, as in
+<code><a href="predict.RiskMap.html">predict.RiskMap()</a></code>, or a logical vector named by some of the models, for
+those models only. See Details.</p></dd>
+
+
+<dt id="arg-parameter-draws">parameter_draws<a class="anchor" aria-label="anchor" href="#arg-parameter-draws"></a></dt>
+<dd><p>Positive integer giving the number of parameter
+values drawn for each refit of a model with parameter uncertainty, as in
+<code><a href="predict.RiskMap.html">predict.RiskMap()</a></code>. Default 50. Used only when <code>parameter_uncertainty</code>
+is <code>TRUE</code> for a model, and an error if given otherwise.</p></dd>
+
+
 <dt id="arg-control-mcmc">control_mcmc<a class="anchor" aria-label="anchor" href="#arg-control-mcmc"></a></dt>
 <dd><p>A control object for MCMC sampling, created with <code><a href="set_control_mcmc.html">set_control_mcmc()</a></code>. Default is <code><a href="set_control_mcmc.html">set_control_mcmc()</a></code>.</p></dd>
 
@@ -246,6 +263,14 @@ model, simulation with a result and area, giving the <code>area</code> (its
 <code>"coverage"</code>, the limits <code>lower</code> and <code>upper</code> of the prediction interval
 and, with <code>"classify"</code>, the classes <code>true_class</code> and
 <code>predicted_class</code>.</p></dd>
+
+<dt>parameter_uncertainty</dt>
+<dd><p>A logical vector named by the models, <code>TRUE</code>
+for those that predict with the uncertainty of their parameters.</p></dd>
+
+<dt>parameter_draws</dt>
+<dd><p>The number of parameter values drawn, when a
+model predicts with parameter uncertainty.</p></dd>
 
 <dt>area_decisions</dt>
 <dd><p>When areas are assessed with <code>"exceedance"</code>, a data
@@ -323,6 +348,17 @@ cross the boundaries between neighbouring areas join them, so that the
 areas of a country are usually drawn jointly over all their cells, whose
 covariance matrix then sets the memory and time of each prediction, as in
 <code><a href="predict.RiskMap.html">predict.RiskMap()</a></code>.</p>
+<p>With parameter uncertainty, the predictions of each refit are made as in
+<code><a href="predict.RiskMap.html">predict.RiskMap()</a></code> with <code>parameter_uncertainty = TRUE</code>. <code>parameter_draws</code>
+values of the parameters are drawn from the approximate sampling
+distribution of the estimate, the predictive draws are made at each value as
+at the estimate, and they are pooled, with <code>control_mcmc</code> setting their
+total number. A refit whose estimates have no usable covariance matrix
+fails, and its results are missing. To compare plug-in predictions with
+predictions that propagate the uncertainty of the same model, give the model
+twice under two names, with <code>parameter_uncertainty</code> naming one of them. The
+two share the data and the seed of each simulation, so their refits are
+identical and the comparison is paired.</p>
 <p>Each simulation has its own seed, derived from <code>seed</code> or, without one,
 from the current random number generator state, and shared by all models
 so that their fits and predictions use common random numbers. A fit or prediction that fails does not stop the

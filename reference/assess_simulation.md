@@ -20,6 +20,8 @@ assess_simulation(
   thresholds = NULL,
   probability_breaks = c(0, 0.5, 1),
   level = 0.95,
+  parameter_uncertainty = FALSE,
+  parameter_draws = 50L,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
   messages = getOption("RiskMap.messages", TRUE)
@@ -149,6 +151,23 @@ assess_simulation(
   Used only when `objective` includes `"coverage"`, and an error if
   given otherwise.
 
+- parameter_uncertainty:
+
+  `FALSE` (the default) for predictions at the estimated parameters of
+  each refit, `TRUE` for predictions that also reflect the uncertainty
+  of the estimates of every model, as in
+  [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md),
+  or a logical vector named by some of the models, for those models
+  only. See Details.
+
+- parameter_draws:
+
+  Positive integer giving the number of parameter values drawn for each
+  refit of a model with parameter uncertainty, as in
+  [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md).
+  Default 50. Used only when `parameter_uncertainty` is `TRUE` for a
+  model, and an error if given otherwise.
+
 - control_mcmc:
 
   A control object for MCMC sampling, created with
@@ -228,6 +247,16 @@ A list of class `RiskMap_assess_simulation`:
   `"coverage"`, the limits `lower` and `upper` of the prediction
   interval and, with `"classify"`, the classes `true_class` and
   `predicted_class`.
+
+- parameter_uncertainty:
+
+  A logical vector named by the models, `TRUE` for those that predict
+  with the uncertainty of their parameters.
+
+- parameter_draws:
+
+  The number of parameter values drawn, when a model predicts with
+  parameter uncertainty.
 
 - area_decisions:
 
@@ -321,6 +350,19 @@ the areas of a country are usually drawn jointly over all their cells,
 whose covariance matrix then sets the memory and time of each
 prediction, as in
 [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md).
+
+With parameter uncertainty, the predictions of each refit are made as in
+[`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md)
+with `parameter_uncertainty = TRUE`. `parameter_draws` values of the
+parameters are drawn from the approximate sampling distribution of the
+estimate, the predictive draws are made at each value as at the
+estimate, and they are pooled, with `control_mcmc` setting their total
+number. A refit whose estimates have no usable covariance matrix fails,
+and its results are missing. To compare plug-in predictions with
+predictions that propagate the uncertainty of the same model, give the
+model twice under two names, with `parameter_uncertainty` naming one of
+them. The two share the data and the seed of each simulation, so their
+refits are identical and the comparison is paired.
 
 Each simulation has its own seed, derived from `seed` or, without one,
 from the current random number generator state, and shared by all models

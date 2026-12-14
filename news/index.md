@@ -204,6 +204,12 @@ in the source repository.
   pools the decision tables and the classification over the simulations,
   with their standard errors
   ([\#437](https://github.com/claudiofronterre/RiskMap/issues/437)).
+- [`assess_simulation()`](https://claudiofronterre.github.io/RiskMap/reference/assess_simulation.md)
+  takes `parameter_uncertainty` and `parameter_draws`, as
+  [`predict()`](https://rdrr.io/r/stats/predict.html) does, for all
+  models or for those named, so plug-in and propagated predictions of
+  one model can be compared
+  ([\#440](https://github.com/claudiofronterre/RiskMap/issues/440)).
 
 #### Plots, printing and messages
 
