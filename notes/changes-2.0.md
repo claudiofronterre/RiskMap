@@ -2214,7 +2214,10 @@ observations, with the weight of each the derivative of its expected outcome wit
 respect to its linear predictor averaged over the joint draws, and its PIT value
 comes from the closed form of the prediction error of the sum. For counts it is
 mapped to a pooled count by the predictive distribution of the pooled count of
-the data.
+the data. In datasets simulated from a model fitted to the Liberia villages and
+refitted, the pooled area of a correct model was above its limit in 12 of 200
+with the 15 counties held out whole and in 4 of 100 with half of each county
+held out in three repeats.
 - `summary()` of a pooled cross-validation gives each group the average of its
 scores over the test sets that hold it out and averages over the groups, and its
 print says that the outcomes are pooled and gives their units.
