@@ -663,8 +663,8 @@ test_that("weights must be a column of non-negative values for areas", {
   }
   expect_input_error(assess(spatial_scale = "location", weights = "pop"),
                      "weights", "used only when")
-  by_area <- function(...) {
-    assess(spatial_scale = "area", aggregate = "mean",
+  by_area <- function(..., aggregate = "mean") {
+    assess(spatial_scale = "area", aggregate = aggregate,
            boundaries = cell_areas, label = "name", ...)
   }
   expect_input_error(by_area(weights = c("pop", "none")), "weights")
@@ -672,6 +672,8 @@ test_that("weights must be a column of non-negative values for areas", {
                      "must name a column")
   expect_input_error(by_area(weights = "none"), "weights",
                      "positive total")
+  expect_input_error(by_area(weights = "pop", aggregate = "max"), "weights",
+                     "no effect")
   negative <- cell_simulation
   negative$locations$surface$pop[1] <- -1
   expect_input_error(
@@ -680,6 +682,48 @@ test_that("weights must be a column of non-negative values for areas", {
                       weights = "pop", boundaries = cell_areas, label = "name",
                       objective = "mse", messages = FALSE),
     "weights", "non-negative"
+  )
+})
+
+test_that("areas take the grid as predict() does", {
+  # The centres of the cells of a grid without its cells count whole, which a
+  # message says.
+  lattice <- st_as_sf(as.data.frame(st_coordinates(cell_grid)),
+                      coords = c("X", "Y"), crs = st_crs(cell_grid))
+  lattice_simulation <- simulate_glgpm(edge_model, nsim = 1,
+                                       what = c("data", "surface"),
+                                       prediction_grid = lattice, seed = 2)
+  said <- capture_messages(
+    assess_simulation(lattice_simulation, list(model = edge_model),
+                      spatial_scale = "area", aggregate = "mean",
+                      boundaries = cell_areas, label = "name",
+                      objective = "mse", seed = 1, messages = TRUE)
+  )
+  expect_match(squish(said), "lie on a regular grid that doesn't come from",
+               all = FALSE)
+  # A grid with a cell twice can't be assigned by coverage.
+  repeated <- cell_grid[c(seq_len(nrow(cell_grid)), 1L), ]
+  expect_s3_class(repeated, "RiskMap_grid")
+  repeated_simulation <- simulate_glgpm(edge_model, nsim = 1,
+                                        what = c("data", "surface"),
+                                        prediction_grid = repeated, seed = 2)
+  expect_input_error(
+    assess_simulation(repeated_simulation, list(model = edge_model),
+                      spatial_scale = "area", aggregate = "mean",
+                      boundaries = cell_areas, label = "name",
+                      objective = "mse", messages = FALSE),
+    "simulation", "same cell more than once"
+  )
+  # Overlapping areas stop, as in predict().
+  overlapping <- st_sf(name = c("west", "east"),
+                       geometry = c(area_square(0, 6000),
+                                    area_square(4000, 10000)))
+  expect_input_error(
+    assess_simulation(cell_simulation, list(model = edge_model),
+                      spatial_scale = "area", aggregate = "mean",
+                      boundaries = overlapping, label = "name",
+                      objective = "mse", messages = FALSE),
+    "boundaries", "must not overlap"
   )
 })
 

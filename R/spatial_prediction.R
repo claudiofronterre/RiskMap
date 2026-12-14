@@ -3231,8 +3231,11 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##'   area, or the name of a numeric column of the prediction grid of
 ##'   `simulation` with non-negative weights of the locations, such as their
 ##'   population, as `weights` of [predict.RiskMap()]. Used only when
-##'   `spatial_scale` includes `"area"`.
-##' @param boundaries An `sf` object containing only POLYGON or MULTIPOLYGON geometries, required if `spatial_scale` includes `"area"`.
+##'   `spatial_scale` includes `"area"`, and an error with `aggregate = "min"`
+##'   or `"max"`, which they don't affect.
+##' @param boundaries An `sf` object containing only POLYGON or MULTIPOLYGON
+##'   geometries that don't overlap, required if `spatial_scale` includes
+##'   `"area"`.
 ##' @param label The name of the column of `boundaries` that holds distinct
 ##'   names of the areas. If `NULL`, the areas are named `"reg1"`, `"reg2"`
 ##'   and so on, in a column `"region"`.
@@ -3338,9 +3341,15 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' where \eqn{w_i} is the weight of location \eqn{x_i} and \eqn{c_{iA}} the
 ##' fraction of its cell within \eqn{A}. The true target and the predictive
 ##' draws of an area are aggregated with the same weights. Areas without grid
-##' locations, or whose locations have a total weight of zero, are left out of
-##' the area-level assessment, with a warning. Predictive draws are joint
-##' within each area, which is all that area-level targets need.
+##' locations are left out of the area-level assessment, with a warning, and so
+##' are those whose locations have a total weight of zero when `aggregate` is
+##' `"mean"`, `"median"` or `"sum"`. Predictive draws are joint within each
+##' area, which is all that area-level targets need, and areas that share a
+##' location are drawn jointly. The cells of a grid from [create_grid()] that
+##' cross the boundaries between neighbouring areas join them, so that the
+##' areas of a country are usually drawn jointly over all their cells, whose
+##' covariance matrix then sets the memory and time of each prediction, as in
+##' [predict.RiskMap()].
 ##'
 ##' Each simulation has its own seed, derived from `seed` or, without one,
 ##' from the current random number generator state, and shared by all models
@@ -3457,6 +3466,10 @@ assess_simulation <- function(simulation,
     if (!want_area) {
       abort_input("{.arg weights} is used only when {.arg spatial_scale} includes {.val area}.", arg = "weights")
     }
+    if (is.character(aggregate) && length(aggregate) == 1L &&
+        aggregate %in% c("min", "max")) {
+      abort_input("{.arg weights} has no effect with {.code aggregate = \"{aggregate}\"}.", arg = "weights")
+    }
   }
 
   sims <- simulation_assessment_data(simulation)
@@ -3571,6 +3584,16 @@ assess_simulation <- function(simulation,
     }
     # Locations are assigned to the areas as in predict(), with the cells of a
     # grid from create_grid() weighted by their coverage.
+    if (messages) {
+      inform_point_assignment(
+        grid, "The locations of the prediction grid of {.arg simulation}"
+      )
+    }
+    if (inherits(grid, "RiskMap_grid") &&
+        !is.null(attr(grid, "grid_metadata", exact = TRUE)) &&
+        anyDuplicated(st_coordinates(grid))) {
+      abort_input(c("The prediction grid of {.arg simulation} has the same cell more than once, so its cells can't be assigned to the areas.", "i" = "Remove the repeated rows before simulating, or drop its class {.cls RiskMap_grid} to count each row whole in the area that contains it."), arg = "simulation")
+    }
     assignment <- assign_prediction_locations(
       grid, st_transform(boundaries, st_crs(grid)), boundaries
     )

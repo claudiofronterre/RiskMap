@@ -128,8 +128,8 @@ in the source repository.
   `reference` over the same simulations (#433).
 - In `assess_simulation()` the locations of an area are assigned and weighted as
   in `predict()`, so a cell of a grid from `create_grid()` counts by its share
-  within each area, and `weights` weights them, for example by population
-  (#435).
+  within each area, `weights` weights them, for example by population, and
+  overlapping polygons stop (#435).
 
 ### Plots, printing and messages
 

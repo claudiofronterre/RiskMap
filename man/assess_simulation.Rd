@@ -62,9 +62,12 @@ includes \code{"area"}.}
 area, or the name of a numeric column of the prediction grid of
 \code{simulation} with non-negative weights of the locations, such as their
 population, as \code{weights} of \code{\link[=predict.RiskMap]{predict.RiskMap()}}. Used only when
-\code{spatial_scale} includes \code{"area"}.}
+\code{spatial_scale} includes \code{"area"}, and an error with \code{aggregate = "min"}
+or \code{"max"}, which they don't affect.}
 
-\item{boundaries}{An \code{sf} object containing only POLYGON or MULTIPOLYGON geometries, required if \code{spatial_scale} includes \code{"area"}.}
+\item{boundaries}{An \code{sf} object containing only POLYGON or MULTIPOLYGON
+geometries that don't overlap, required if \code{spatial_scale} includes
+\code{"area"}.}
 
 \item{label}{The name of the column of \code{boundaries} that holds distinct
 names of the areas. If \code{NULL}, the areas are named \code{"reg1"}, \code{"reg2"}
@@ -181,9 +184,15 @@ so that for \code{aggregate = "mean"} the target of an area \eqn{A} is
 where \eqn{w_i} is the weight of location \eqn{x_i} and \eqn{c_{iA}} the
 fraction of its cell within \eqn{A}. The true target and the predictive
 draws of an area are aggregated with the same weights. Areas without grid
-locations, or whose locations have a total weight of zero, are left out of
-the area-level assessment, with a warning. Predictive draws are joint
-within each area, which is all that area-level targets need.
+locations are left out of the area-level assessment, with a warning, and so
+are those whose locations have a total weight of zero when \code{aggregate} is
+\code{"mean"}, \code{"median"} or \code{"sum"}. Predictive draws are joint within each
+area, which is all that area-level targets need, and areas that share a
+location are drawn jointly. The cells of a grid from \code{\link[=create_grid]{create_grid()}} that
+cross the boundaries between neighbouring areas join them, so that the
+areas of a country are usually drawn jointly over all their cells, whose
+covariance matrix then sets the memory and time of each prediction, as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}}.
 
 Each simulation has its own seed, derived from \code{seed} or, without one,
 from the current random number generator state, and shared by all models
