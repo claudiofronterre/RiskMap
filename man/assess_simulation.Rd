@@ -19,6 +19,8 @@ assess_simulation(
   thresholds = NULL,
   probability_breaks = c(0, 0.5, 1),
   level = 0.95,
+  parameter_uncertainty = FALSE,
+  parameter_draws = 50L,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
   messages = getOption("RiskMap.messages", TRUE)
@@ -109,6 +111,17 @@ between 0.2 and 0.8 undecided. Used only when \code{objective} includes
 covered by the prediction intervals, as in \code{\link[=predict.RiskMap]{predict.RiskMap()}}. Used only
 when \code{objective} includes \code{"coverage"}, and an error if given otherwise.}
 
+\item{parameter_uncertainty}{\code{FALSE} (the default) for predictions at the
+estimated parameters of each refit, \code{TRUE} for predictions that also
+reflect the uncertainty of the estimates of every model, as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}}, or a logical vector named by some of the models, for
+those models only. See Details.}
+
+\item{parameter_draws}{Positive integer giving the number of parameter
+values drawn for each refit of a model with parameter uncertainty, as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}}. Default 50. Used only when \code{parameter_uncertainty}
+is \code{TRUE} for a model, and an error if given otherwise.}
+
 \item{control_mcmc}{A control object for MCMC sampling, created with \code{set_control_mcmc()}. Default is \code{set_control_mcmc()}.}
 
 \item{seed}{Optional non-negative integer that makes the assessment
@@ -153,6 +166,10 @@ model, simulation with a result and area, giving the \code{area} (its
 \code{"coverage"}, the limits \code{lower} and \code{upper} of the prediction interval
 and, with \code{"classify"}, the classes \code{true_class} and
 \code{predicted_class}.}
+\item{parameter_uncertainty}{A logical vector named by the models, \code{TRUE}
+for those that predict with the uncertainty of their parameters.}
+\item{parameter_draws}{The number of parameter values drawn, when a
+model predicts with parameter uncertainty.}
 \item{area_decisions}{When areas are assessed with \code{"exceedance"}, a data
 frame with one row per model, simulation with a result, area and
 threshold, giving the \code{exceedance} probability, whether the truth is
@@ -234,6 +251,18 @@ cross the boundaries between neighbouring areas join them, so that the
 areas of a country are usually drawn jointly over all their cells, whose
 covariance matrix then sets the memory and time of each prediction, as in
 \code{\link[=predict.RiskMap]{predict.RiskMap()}}.
+
+With parameter uncertainty, the predictions of each refit are made as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}} with \code{parameter_uncertainty = TRUE}. \code{parameter_draws}
+values of the parameters are drawn from the approximate sampling
+distribution of the estimate, the predictive draws are made at each value as
+at the estimate, and they are pooled, with \code{control_mcmc} setting their
+total number. A refit whose estimates have no usable covariance matrix
+fails, and its results are missing. To compare plug-in predictions with
+predictions that propagate the uncertainty of the same model, give the model
+twice under two names, with \code{parameter_uncertainty} naming one of them. The
+two share the data and the seed of each simulation, so their refits are
+identical and the comparison is paired.
 
 Each simulation has its own seed, derived from \code{seed} or, without one,
 from the current random number generator state, and shared by all models

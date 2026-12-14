@@ -542,7 +542,8 @@ test_that("bias, coverage and width come from the draws as in predict()", {
   offsets <- seq(-2, 2, length.out = 41)
   local_mocked_bindings(
     assessment_response_draws = function(fit, grid, include, control_mcmc,
-                                         groups = NULL) {
+                                         groups = NULL,
+                                         parameter_draws = NULL) {
       matrix(1 + offsets, nrow(grid), length(offsets), byrow = TRUE)
     },
     .package = "RiskMap"
@@ -574,7 +575,8 @@ test_that("decisions on exceeding a threshold count the units by truth and decis
   offsets <- seq(-2, 2, length.out = 41)
   local_mocked_bindings(
     assessment_response_draws = function(fit, grid, include, control_mcmc,
-                                         groups = NULL) {
+                                         groups = NULL,
+                                         parameter_draws = NULL) {
       outer(seq_len(nrow(grid)) / 2, offsets, `+`)
     },
     .package = "RiskMap"
@@ -645,7 +647,8 @@ test_that("the tables of areas hold the values behind the measures", {
   # Locations keep no table.
   expect_named(result, c("objective", "areas", "area_decisions", "fits",
                          "estimates", "n_sim", "spatial_scale", "n_units",
-                         "level", "probability_breaks"), ignore.order = TRUE)
+                         "level", "probability_breaks",
+                         "parameter_uncertainty"), ignore.order = TRUE)
 })
 
 test_that("arguments that the objective doesn't use stop", {
@@ -703,7 +706,8 @@ test_that("areas weight the cells of a grid by their coverage and by weights", {
   offsets <- seq(-1, 1, length.out = 21)
   local_mocked_bindings(
     assessment_response_draws = function(fit, grid, include, control_mcmc,
-                                         groups = NULL) {
+                                         groups = NULL,
+                                         parameter_draws = NULL) {
       outer(seq_len(nrow(grid)) / 10, offsets, `+`)
     },
     .package = "RiskMap"
@@ -840,6 +844,145 @@ test_that("an area whose locations have no weight is left out", {
   )
   expect_identical(result$n_units, c(area = 1L))
   expect_true(all(is.finite(result$objective$area$mse)))
+})
+
+# Parameter uncertainty --------------------------------------------------------
+
+test_that("parameter uncertainty is propagated for the models it names", {
+  real_draws <- assessment_response_draws
+  asked <- integer()
+  intercepts <- numeric()
+  # Parameter values whose intercepts are 5 below and 5 above the estimate.
+  local_mocked_bindings(
+    assessment_response_draws = function(fit, grid, include, control_mcmc,
+                                         groups = NULL,
+                                         parameter_draws = NULL) {
+      asked <<- c(asked, parameter_draws %||% NA_integer_)
+      intercepts <<- c(intercepts,
+                       unlist(fit$estimate)[["beta.(Intercept)"]])
+      real_draws(fit, grid, include, control_mcmc, groups, parameter_draws)
+    },
+    draw_parameter_values = function(object, n_draws) {
+      estimate <- unlist(object$estimate)
+      values <- matrix(estimate, n_draws, length(estimate), byrow = TRUE,
+                       dimnames = list(NULL, names(estimate)))
+      values[, "beta.(Intercept)"] <- values[, "beta.(Intercept)"] +
+        rep(c(-5, 5), length.out = n_draws)
+      values
+    },
+    .package = "RiskMap"
+  )
+  result <- assess_simulation(
+    edge_simulation, list(plug = edge_model, propagated = edge_model),
+    spatial_scale = c("location", "area"), aggregate = "mean",
+    boundaries = named_areas, label = "name",
+    parameter_uncertainty = c(propagated = TRUE), parameter_draws = 6,
+    seed = 1, messages = FALSE
+  )
+  # The models alternate within each simulation, and the propagated one then
+  # draws at each of its 6 parameter values as at the estimate.
+  per_simulation <- c(NA, 6L, rep(NA, 6L))
+  expect_identical(asked, rep(per_simulation, 2L))
+  # Those draws are made at the parameter values, not at the estimate.
+  for (first in c(0L, 8L)) {
+    expect_equal(intercepts[first + 3:8] - intercepts[first + 2L],
+                 rep(c(-5, 5), 3L))
+  }
+  expect_identical(result$parameter_uncertainty,
+                   c(plug = FALSE, propagated = TRUE))
+  expect_identical(result$parameter_draws, 6L)
+  # The two refits of each simulation are the same, so the comparison is
+  # paired, and only the predictions differ.
+  expect_identical(result$estimates$plug, result$estimates$propagated)
+  width <- result$objective$location$width
+  expect_true(all(width["propagated", ] > width["plug", ]))
+  expect_true(all(is.finite(unlist(result$objective))))
+  expect_match(squish(capture.output(print(result))),
+               "propagated predicts with the uncertainty of its parameters.",
+               fixed = TRUE)
+  everything <- assess_simulation(
+    edge_simulation, list(a = edge_model, b = edge_model),
+    spatial_scale = "location", objective = "mse",
+    parameter_uncertainty = TRUE, parameter_draws = 4, seed = 1,
+    messages = FALSE
+  )
+  expect_identical(everything$parameter_uncertainty, c(a = TRUE, b = TRUE))
+  expect_match(squish(capture.output(print(everything))),
+               "a and b predict with the uncertainty of their parameters.",
+               fixed = TRUE)
+})
+
+test_that("propagated draws at sampled sites use the latent effects of each parameter value", {
+  far <- st_as_sf(data.frame(x = 5e5 + c(0, 1e5, 2e5, 3e5), z = 0,
+                             cases = c(1, 19, 12, 4), m = 20),
+                  coords = c("x", "z"), crs = 32637)
+  fit <- glgpm(
+    cases ~ gp(nugget = TRUE), data = far, family = "binomial",
+    denominator = m, messages = FALSE,
+    fixed_pars = list(sigma2 = 0.3, phi = 2, tau2 = 1.5)
+  )
+  new <- st_as_sf(data.frame(x = 5.5e5, z = 0), coords = c("x", "z"),
+                  crs = 32637)
+  grid <- rbind(far[c(2, 1), "geometry"], new)
+  # Two parameter values, with intercepts of 0.2 and 1.2, whose conditional
+  # samples give every site an effect of 0 and of 1.
+  local_mocked_bindings(
+    draw_parameter_values = function(object, n_draws) {
+      estimate <- unlist(object$estimate)
+      values <- matrix(estimate, n_draws, length(estimate), byrow = TRUE,
+                       dimnames = list(NULL, names(estimate)))
+      values[, "beta.(Intercept)"] <- c(0.2, 1.2)
+      values
+    },
+    parameter_conditioning_sampler = function(object, ...) {
+      function(estimate, n_samples) {
+        list(samples = matrix(if (estimate$beta > 1) 1 else 0, n_samples,
+                              ncol(object$S_samples)),
+             acceptance = 0.5)
+      }
+    },
+    .package = "RiskMap"
+  )
+  control <- set_control_mcmc(n_draws = 10, burnin = 0, thin = 1)
+  for (groups in list(NULL, c(1L, 1L, 2L))) {
+    draws <- assessment_response_draws(fit, grid, "nugget", control, groups,
+                                       parameter_draws = 2L)
+    expect_identical(dim(draws), c(3L, 10L))
+    # At the sites the linear predictor is the intercept and the site effect
+    # of each value.
+    expect_equal(qlogis(draws[1:2, 1:5]), matrix(0.2, 2, 5))
+    expect_equal(qlogis(draws[1:2, 6:10]), matrix(2.2, 2, 5))
+    expect_true(all(is.finite(draws[3, ])))
+  }
+})
+
+test_that("parameter_uncertainty names models and parameter_draws needs it", {
+  assess <- function(...) {
+    assess_simulation(edge_simulation, list(model = edge_model),
+                      spatial_scale = "location", objective = "mse",
+                      messages = FALSE, ...)
+  }
+  for (value in list(c(other = TRUE), NA, c(TRUE, FALSE), "yes",
+                     c(model = TRUE, model = FALSE), logical())) {
+    expect_input_error(assess(parameter_uncertainty = value),
+                       "parameter_uncertainty")
+  }
+  expect_input_error(assess(parameter_draws = 10), "parameter_draws",
+                     "used only when")
+  expect_input_error(assess(parameter_uncertainty = TRUE, parameter_draws = 0),
+                     "parameter_draws")
+  # A fit that holds every parameter has no uncertainty to propagate, which
+  # stops the assessment before any refit.
+  local_mocked_bindings(
+    estimated_rows = function(table) data.frame(),
+    .package = "RiskMap"
+  )
+  expect_input_error(
+    assess_simulation(edge_simulation, list(fit = gaussian_intercept_model),
+                      spatial_scale = "location", objective = "mse",
+                      parameter_uncertainty = TRUE, messages = FALSE),
+    "parameter_uncertainty", "holds every parameter"
+  )
 })
 
 test_that("summary() and print() of an assessment report fits with warnings", {

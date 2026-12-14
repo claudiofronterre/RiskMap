@@ -135,6 +135,9 @@ in the source repository.
   their Brier score, and keeps the values of each area in `areas` and
   `area_decisions`. `summary()` pools the decision tables and the
   classification over the simulations, with their standard errors (#437).
+- `assess_simulation()` takes `parameter_uncertainty` and `parameter_draws`, as
+  `predict()` does, for all models or for those named, so plug-in and
+  propagated predictions of one model can be compared (#440).
 
 ### Plots, printing and messages
 
