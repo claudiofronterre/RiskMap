@@ -165,7 +165,8 @@ in the source repository.
   [`assess_prediction()`](https://claudiofronterre.github.io/RiskMap/reference/assess_prediction.md)
   says, so it is not shown, nor are the limit and the band.
   [`plot_cross_validation()`](https://claudiofronterre.github.io/RiskMap/reference/plot_cross_validation.md)
-  draws the calibration with its 95% joint band, and maps the scores.
+  draws the calibration with its 95% joint band, in all the data or by
+  `groups` of observations, and maps the scores.
 - [`specify_glgpm()`](https://claudiofronterre.github.io/RiskMap/reference/specify_glgpm.md)
   and
   [`simulate_glgpm()`](https://claudiofronterre.github.io/RiskMap/reference/simulate_glgpm.md)

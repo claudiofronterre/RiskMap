@@ -100,9 +100,12 @@ A list of class `RiskMap_cross_validation`, containing
   `PIT_area`, `PIT_area_expected` and `PIT_area_limit`, `curves`, a data
   frame with the calibration curve of each model and the 95% joint band
   of a correct model (`lower` and `upper`) at probability levels `u`,
-  and `simulated`, the simulated curves the band comes from, a matrix
-  for each model with a row for each simulation and a column for each
-  level `u`.
+  `simulated`, the simulated curves the band comes from, a matrix for
+  each model with a row for each simulation and a column for each level
+  `u`, and `simulated_pit`, the simulated values of each observation, in
+  a compact form from which
+  [`plot_cross_validation()`](https://claudiofronterre.github.io/RiskMap/reference/plot_cross_validation.md)
+  draws the calibration of `groups`.
 
 - test_sets:
 
