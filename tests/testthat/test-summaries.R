@@ -761,6 +761,12 @@ test_that("summary() of an assessment gives paired differences from the referenc
                      "must name one of the models")
   expect_input_error(summary(assessment, reference = c("a", "b")),
                      "reference")
+  # The print gives the level of the intervals and how to read the
+  # differences of bias and coverage.
+  printed <- squish(capture.output(print(summary(assessment))))
+  expect_match(printed, "Coverage is that of 90% prediction intervals.",
+               fixed = TRUE)
+  expect_match(printed, "The better bias is nearer zero", fixed = TRUE)
   expect_snapshot(print(summary(assessment)))
 })
 

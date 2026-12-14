@@ -61,4 +61,10 @@ then smaller than the two standard errors of the averages suggest. The
 difference of root mean squared errors and its standard error, by the delta
 method, come from the average mean squared errors of the two models over the
 same simulations.
+
+A lower root mean squared error is better, but a difference of bias or of
+coverage only gives the direction in which the model differs from the
+reference. The better bias is the one nearer zero, and the better coverage
+the one nearer \code{level}, so that a model with a bias of 0.01 against -0.02
+has a positive difference and is still the less biased.
 }

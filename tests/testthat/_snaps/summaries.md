@@ -255,7 +255,7 @@
     Output
       -- Results of the simulation study ---------------------------------------------
       4 simulations. Each value is an average over the simulations, with its Monte
-      Carlo standard error in brackets.
+      Carlo standard error in brackets. Coverage is that of 90% prediction intervals.
       
       -- Locations (10) --------------------------------------------------------------
       
@@ -267,6 +267,8 @@
       Differences from a, over the 3 simulations where both have results
        Model             RMSE             Bias   Coverage            Width
            b +0.0104 (0.0039) +0.0100 (0.0000) +6.7 (3.3) +0.1667 (0.0333)
+      A difference of bias or coverage gives only its direction. The better bias is
+      nearer zero, and the better coverage nearer the level of the intervals.
 
 # print.summary.RiskMap_assess_simulation formats one spatial scale
 

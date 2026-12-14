@@ -4156,6 +4156,12 @@ print.RiskMap_assess_simulation <- function(x, ...) {
 ##' method, come from the average mean squared errors of the two models over the
 ##' same simulations.
 ##'
+##' A lower root mean squared error is better, but a difference of bias or of
+##' coverage only gives the direction in which the model differs from the
+##' reference. The better bias is the one nearer zero, and the better coverage
+##' the one nearer `level`, so that a model with a bias of 0.01 against -0.02
+##' has a positive difference and is still the less biased.
+##'
 ##' @return A list of class `summary.RiskMap_assess_simulation` with one
 ##' element per assessed spatial scale (`location` and/or `area`), each holding:
 ##' - `measures`: a data frame with, for each model, the number of simulations
@@ -4419,12 +4425,19 @@ print.summary.RiskMap_assess_simulation <- function(x, ...) {
   averaged <- any(vapply(x[scales], function(results) {
     !is.null(results$measures)
   }, logical(1)))
+  covered <- any(vapply(x[scales], function(results) {
+    "coverage" %in% names(results$measures)
+  }, logical(1)))
   introduction <- if (averaged && is.numeric(x$n_sim)) {
     out_text(paste0(
       out_count(x$n_sim, "simulation"), ". Each value is an average over the ",
       "simulations",
       if (x$n_sim > 1L) ", with its Monte Carlo standard error in brackets",
-      "."
+      ".",
+      if (covered && is.numeric(x$level)) {
+        paste0(" Coverage is that of ", format(100 * x$level),
+               "% prediction intervals.")
+      }
     ))
   }
   scale_label <- c(location = "Locations", area = "Areas")
@@ -4491,8 +4504,21 @@ format_objective <- function(x, reference = NULL, n_sim = NULL) {
              cli::ansi_collapse(paste(n, "for", x$differences$model),
                                 last = " and "))
     }
+    signed <- intersect(c("bias", "coverage"), names(x$differences))
+    direction <- if (length(signed)) {
+      out_text(paste0(
+        "A difference of ", cli::ansi_collapse(signed, last = " or "),
+        " gives only its direction. ",
+        if ("bias" %in% signed) "The better bias is nearer zero",
+        if (length(signed) == 2L) ", and the better coverage" else
+          if ("coverage" %in% signed) "The better coverage",
+        if ("coverage" %in% signed) " nearer the level of the intervals",
+        "."
+      ))
+    }
     c("", out_text(paste0("Differences from ", reference, ", over ", over)),
-      text_table(measure_table_text(x$differences, differences = TRUE)))
+      text_table(measure_table_text(x$differences, differences = TRUE)),
+      direction)
   }
   classify <- unlist(lapply(names(x$classify), function(model_name) {
     model_data <- x$classify[[model_name]]
