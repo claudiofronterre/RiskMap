@@ -134,7 +134,9 @@ pooled_weights <- function(members, units_m, link, inverse_link, traits) {
 ##'   every count that the draws can give, and y - 1 and y.
 ##' @noRd
 pooled_count_distribution <- function(y, units_m, means, parameters, traits) {
-  if (traits$family == "poisson") {
+  # Counts without trials or a parameter of their own are Poisson counts,
+  # whose sum is a Poisson count.
+  if (!traits$whole_denominator && !length(traits$parameters)) {
     totals <- colSums(means * units_m)
     return(count_distribution(y, 1, totals, parameters, traits))
   }

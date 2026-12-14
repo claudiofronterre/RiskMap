@@ -424,8 +424,10 @@ test_that("a fraction of the locations of each group is held out", {
   single <- create_test_sets(data, groups = "area", fraction = 0.1, seed = 1)
   expect_identical(single$sets[[1]]$test, which(data$area == "A"))
   expect_length(single$sets[[1]]$test, 1L)
-  # At least one location of a larger group.
-  expect_length(unique(single$location[single$sets[[2]]$test]), 1L)
+  # A tenth of the locations of a larger group, rounded down.
+  n_b <- length(unique(single$location[data$area == "B"]))
+  expect_length(unique(single$location[single$sets[[2]]$test]),
+                max(1L, floor(n_b / 10)))
 })
 
 test_that("groups are divided at random", {
