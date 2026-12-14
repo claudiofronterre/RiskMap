@@ -113,8 +113,8 @@ in the source repository.
   with their parameters estimated again. For binary outcomes the area is not a
   check of calibration, which `assess_prediction()` says, so it is not shown,
   nor are the limit and the band.
-  `plot_cross_validation()` draws the calibration with its 95% joint band, and
-  maps the scores.
+  `plot_cross_validation()` draws the calibration with its 95% joint band, in
+  all the data or by `groups` of observations, and maps the scores.
 - `specify_glgpm()` and `simulate_glgpm()` simulate data and surfaces from a
   model, and `assess_simulation()` assesses predictions on them.
 - In `assess_simulation()` the classification is assessed by default only when

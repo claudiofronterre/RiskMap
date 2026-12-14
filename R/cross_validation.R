@@ -54,9 +54,11 @@
 ##'     model, its `PIT_area`, `PIT_area_expected` and `PIT_area_limit`,
 ##'     `curves`, a data frame with the calibration curve of each model and the
 ##'     95% joint band of a correct model (`lower` and `upper`) at probability
-##'     levels `u`, and `simulated`, the simulated curves the band comes from, a
+##'     levels `u`, `simulated`, the simulated curves the band comes from, a
 ##'     matrix for each model with a row for each simulation and a column for
-##'     each level `u`.}
+##'     each level `u`, and `simulated_pit`, the simulated values of each
+##'     observation, in a compact form from which [plot_cross_validation()]
+##'     draws the calibration of `groups`.}
 ##'   \item{test_sets}{The test sets, of class `RiskMap_test_sets`.}
 ##'   \item{refit}{The value of `refit`.}
 ##'   \item{family}{The family of each model.}
@@ -489,16 +491,25 @@ binary_models <- function(x) {
   families <- x$family
   if (!is.null(names(families))) families <- families[models]
   binary <- vapply(seq_along(models), function(k) {
-    # Only a family whose denominators are numbers of trials has trials.
-    if (!family_traits(families[[k]])$whole_denominator) return(FALSE)
-    scores <- x$scores[x$scores$model == models[k], , drop = FALSE]
-    scores <- scores[is.finite(scores$pit_lower), , drop = FALSE]
-    if (!nrow(scores)) return(FALSE)
-    at_zero <- scores$pit_lower == 0
-    brier <- ifelse(at_zero, (1 - scores$pit_upper)^2, scores$pit_lower^2)
-    isTRUE(all((at_zero | scores$pit_upper == 1) & scores$CRPS == brier))
+    binary_scored(x$scores[x$scores$model == models[k], , drop = FALSE],
+                  families[[k]])
   }, logical(1))
   stats::setNames(binary, models)
+}
+
+##' Whether the scored observations of a model are all binary outcomes
+##' @param scores The rows of the `scores` of a cross-validation for some
+##'   observations of a model.
+##' @param family The family of the model.
+##' @noRd
+binary_scored <- function(scores, family) {
+  # Only a family whose denominators are numbers of trials has trials.
+  if (!family_traits(family)$whole_denominator) return(FALSE)
+  scores <- scores[is.finite(scores$pit_lower), , drop = FALSE]
+  if (!nrow(scores)) return(FALSE)
+  at_zero <- scores$pit_lower == 0
+  brier <- ifelse(at_zero, (1 - scores$pit_upper)^2, scores$pit_lower^2)
+  isTRUE(all((at_zero | scores$pit_upper == 1) & scores$CRPS == brier))
 }
 
 ##' Whether each row of the data can be used by every model

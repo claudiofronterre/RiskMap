@@ -186,6 +186,181 @@ test_that("plot_cross_validation() gives no area, band or limit for binary outco
                ))))
 })
 
+# The titles of the panels of a calibration plot with groups
+group_titles <- function(p) {
+  unname(unlist(p$facet$params$labeller(
+    data.frame(model = levels(p$layers[[1L]]$data$model %||% p$data$model))
+  )))
+}
+
+# Groups of the ten rows that the test sets of `cross_validation` test, and
+# another for the other ten rows of the data
+tested_groups <- function(groups) c(groups, rep("untested", 10))
+
+test_that("the calibration of a group is that of its observations", {
+  groups <- rep(c("low", "high"), length.out = 10)
+  groups[c(2, 3)] <- "low"
+  groups <- tested_groups(groups)
+  p <- plot_cross_validation(cross_validation, groups = groups)
+  expect_identical(group_titles(p),
+                   c("model_a\nhigh (4)", "model_a\nlow (6)",
+                     "model_b\nhigh (4)", "model_b\nlow (6)"))
+  line <- layer_data_of(p, "GeomLine")
+  band <- layer_data_of(p, "GeomRibbon")
+  text <- layer_data_of(p, "GeomText")$label
+  u <- calibration_levels()
+  panel <- 0
+  for (model in c("model_a", "model_b")) {
+    scores <- cross_validation$scores
+    scores <- scores[scores$model == model, ]
+    for (group in c("high", "low")) {
+      panel <- panel + 1
+      # The test sets are not in the order of the data.
+      rows <- which(scores$row %in% which(groups == group))
+      expect_equal(line$y[line$PANEL == panel],
+                   stats::ecdf(scores$pit_upper[rows])(u))
+      pit <- cross_validation$calibration$simulated_pit[[model]]$lower[rows, ]
+      simulated <- t(apply(pit, 2, function(x) stats::ecdf(x)(u)))
+      envelope <- calibration_band(line$y[line$PANEL == panel], simulated)
+      expect_equal(band$ymin[band$PANEL == panel], envelope$lower)
+      expect_equal(band$ymax[band$PANEL == panel], envelope$upper)
+      fine <- area_levels()
+      area <- pit_area(t(stats::ecdf(scores$pit_upper[rows])(fine)), fine)
+      limit <- simulated_limit(apply(pit, 2, function(x) {
+        pit_area(t(stats::ecdf(x)(fine)), fine)
+      }))
+      expect_identical(text[panel],
+                       sprintf("Area %.3f\nBelow %.3f if calibrated", area, limit))
+    }
+  }
+})
+
+test_that("one group with every observation is the calibration of the model", {
+  whole <- cross_validation$calibration
+  one <- group_calibration(cross_validation, c("model_a", "model_b"),
+                           factor(rep("all", 20)))
+  expect_identical(one$area[-1], whole$area[-1])
+  expect_identical(one$curves[-1], whole$curves[-1])
+  expect_identical(unname(one$simulated), unname(whole$simulated))
+})
+
+test_that("the panels of groups follow the groups and the models", {
+  halves <- factor(tested_groups(rep(c("b", "a"), each = 5)),
+                   levels = c("b", "unused", "untested", "a"))
+  # The order of a factor, without the model when there is one, and without
+  # the groups that no test observation is in.
+  one <- plot_cross_validation(cross_validation, model = "model_b",
+                               groups = halves)
+  expect_identical(group_titles(one), c("b (5)", "a (5)"))
+  expect_null(one$facet$params$ncol)
+  both <- plot_cross_validation(cross_validation, groups = halves)
+  expect_identical(both$facet$params$ncol, 2L)
+  # A logical vector and numbers are groups too.
+  expect_identical(
+    group_titles(plot_cross_validation(cross_validation, model = "model_a",
+                                       groups = 1:20 > 3)),
+    c("FALSE (3)", "TRUE (7)")
+  )
+  # A histogram has the bars and the band of each group.
+  histogram <- plot_cross_validation(cross_validation, model = "model_a",
+                                     groups = halves, style = "histogram",
+                                     bins = 5)
+  bars <- layer_data_of(histogram, "GeomRect")
+  curve <- layer_data_of(one <- plot_cross_validation(
+    cross_validation, model = "model_a", groups = halves
+  ), "GeomLine")
+  expect_equal(bars$ymax, as.numeric(t(pit_histogram(
+    matrix(curve$y, nrow = 2, byrow = TRUE), 5
+  ))))
+  expect_identical(nrow(layer_data_of(histogram, "GeomRibbon")), 20L)
+
+  # Observations without a group are left out, and the message counts them.
+  some <- as.character(halves)
+  some[c(1, 2, 6)] <- NA
+  expect_message(
+    p <- plot_cross_validation(cross_validation, model = "model_a",
+                               groups = some),
+    "3 observations without a group", class = "riskmap_message"
+  )
+  expect_identical(group_titles(p), c("a (4)", "b (3)"))
+
+  # Binary outcomes have their curves, without areas and bands.
+  binary <- binary_scores(cross_validation, "model_a")
+  p <- plot_cross_validation(binary, groups = halves)
+  expect_identical(unique(as.integer(layer_data_of(p, "GeomRibbon")$PANEL)),
+                   3:4)
+  expect_identical(grepl("Not a check", layer_data_of(p, "GeomText")$label),
+                   c(TRUE, TRUE, FALSE, FALSE))
+
+  # A number that isn't one is no group either.
+  expect_message(
+    p <- plot_cross_validation(cross_validation, model = "model_a",
+                               groups = c(NaN, NA, rep(1:2, 9))),
+    "2 observations without a group"
+  )
+  expect_identical(group_titles(p), c("1 (4)", "2 (4)"))
+
+  # Individuals can be one of the groups of a model of counts.
+  counts <- binary$scores$model == "model_a" & binary$scores$row > 5
+  binary$scores[counts, c("pit_lower", "pit_upper", "CRPS")] <-
+    cross_validation$scores[counts, c("pit_lower", "pit_upper", "CRPS")]
+  expect_false(any(binary_models(binary)))
+  p <- plot_cross_validation(binary, model = "model_a", groups = halves)
+  expect_identical(grepl("Not a check", layer_data_of(p, "GeomText")$label),
+                   c(TRUE, FALSE))
+  expect_identical(unique(as.integer(layer_data_of(p, "GeomRibbon")$PANEL)), 2L)
+
+  # Counts of zero with probabilities near zero have the scores of individuals.
+  rare <- binary$scores$model == "model_a" & binary$scores$row <= 5
+  binary$scores[rare, c("pit_lower", "pit_upper", "CRPS")] <-
+    rep(c(0, 1 - 1e-10, 1e-20), each = 5)
+  binary$scores$CRPS[rare] <- (1 - binary$scores$pit_upper[rare])^2
+  expect_true(binary_scored(binary$scores[rare, ], "binomial"))
+  p <- plot_cross_validation(binary, model = "model_a", groups = halves)
+  expect_false(any(grepl("Not a check", layer_data_of(p, "GeomText")$label)))
+
+  # A group that a model has no scores for has an empty panel, and one that no
+  # model has scores for has none.
+  failed <- cross_validation
+  lost <- failed$scores$model == "model_b" & failed$scores$test_set == 1
+  failed$scores[lost, c("CRPS", "SCRPS", "pit_lower", "pit_upper")] <- NA
+  pit <- failed$calibration$simulated_pit$model_b$lower
+  failed$calibration$simulated_pit$model_b$lower <- pit[5:10, ]
+  sets <- ifelse(1:20 %in% c(1, 3, 5, 7), "first", "second")
+  p <- plot_cross_validation(failed, groups = sets)
+  expect_identical(unique(as.integer(layer_data_of(p, "GeomLine")$PANEL)),
+                   c(1L, 2L, 4L))
+  expect_identical(group_titles(p)[3], "model_b\nfirst (0)")
+  expect_identical(group_titles(plot_cross_validation(
+    failed, model = "model_b", groups = sets
+  )), "second (6)")
+})
+
+test_that("plot_cross_validation() checks the groups", {
+  draw <- function(groups, x = cross_validation, ...) {
+    plot_cross_validation(x, groups = groups, ...)
+  }
+  expect_input_error(draw(c("a", "b")), "groups", "20, not 2")
+  expect_input_error(draw(as.list(1:20)), "groups", "must be a vector")
+  expect_input_error(draw(data.frame(a = 1:20)), "groups", "must be a vector")
+  expect_input_error(draw(rep(NA, 20)), "groups", "no group")
+  expect_input_error(draw(rep(c(NA, "a"), each = 10)), "groups", "no group")
+  expect_input_error(draw(rep("a", 20), type = "score"), "groups",
+                     "calibration")
+  local_mocked_bindings(max_calibration_groups = function() 4L)
+  expect_input_error(draw(1:20), "groups", "at most 4 groups, not 10")
+  expect_s3_class(draw(rep(1:4, length.out = 20)), "ggplot")
+  # A result of an earlier version
+  old <- cross_validation
+  old$calibration$simulated_pit <- NULL
+  expect_s3_class(plot_cross_validation(old), "ggplot")
+  expect_input_error(draw(rep("a", 20), x = old), "x", "earlier version")
+  # No scores at all
+  empty <- cross_validation
+  empty$scores[c("CRPS", "SCRPS", "pit_lower", "pit_upper")] <- NA_real_
+  expect_input_error(draw(rep("a", 20), x = empty), "x", "no scores")
+})
+
 test_that("plot_cross_validation() maps the scores on one scale", {
   p <- plot_cross_validation(cross_validation, type = "score")
   expect_identical(levels(p$data$model), c("model_a", "model_b"))

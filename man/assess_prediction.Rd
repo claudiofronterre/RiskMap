@@ -59,9 +59,11 @@ models.}
 model, its \code{PIT_area}, \code{PIT_area_expected} and \code{PIT_area_limit},
 \code{curves}, a data frame with the calibration curve of each model and the
 95\% joint band of a correct model (\code{lower} and \code{upper}) at probability
-levels \code{u}, and \code{simulated}, the simulated curves the band comes from, a
+levels \code{u}, \code{simulated}, the simulated curves the band comes from, a
 matrix for each model with a row for each simulation and a column for
-each level \code{u}.}
+each level \code{u}, and \code{simulated_pit}, the simulated values of each
+observation, in a compact form from which \code{\link[=plot_cross_validation]{plot_cross_validation()}}
+draws the calibration of \code{groups}.}
 \item{test_sets}{The test sets, of class \code{RiskMap_test_sets}.}
 \item{refit}{The value of \code{refit}.}
 \item{family}{The family of each model.}

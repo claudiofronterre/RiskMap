@@ -92,6 +92,9 @@ validation_map_theme <- function() {
 ##' @param reference For a map, the name of a model. The other models are then
 ##'   mapped as differences from its scores.
 ##' @param model Names of the models to include, all of them by default.
+##' @param groups For the calibration, an optional vector with the group of each
+##'   row of the data the models are fitted to, such as a region. Each model
+##'   then has a panel for each group. A factor gives the order of the groups.
 ##' @param bins The number of bins of a histogram, 5, 10 (the default) or 20.
 ##' @param colour For the calibration, the colour of the curves. The histograms
 ##'   and the bands have paler versions of it. The maps of scores have scales of
@@ -137,6 +140,26 @@ validation_map_theme <- function() {
 ##' says that it is not a check of calibration for binary outcomes. Compare these
 ##' models by their scores.
 ##'
+##' # Calibration by groups
+##'
+##' The curve and the histogram summarise all the test observations together. A
+##' model can be too certain in one place and not certain enough in another, and
+##' still look calibrated. With `groups`, each group has a panel with the curve
+##' or the histogram of its observations, and with its own area, limit and band.
+##' The title gives the number of observations in brackets. Observations without
+##' a group are left out, and a group without test observations has no panel. With
+##' several models, a group that only some of them have scores for has an empty
+##' panel for the others. A group whose observations all have one trial is of
+##' binary outcomes, also when others have more, so it has no area, limit or
+##' band.
+##'
+##' Choose a few groups, before looking at their calibration, that matter for
+##' how the predictions are used, such as regions or urban and rural areas. Don't
+##' make them from the outcome. Observations chosen because they are low, for
+##' example, have low PIT values even under a correct model. Each group of a
+##' correct model is above its limit with a probability of 5%, so with many
+##' groups some are above it by chance, and the band of a small group is wide.
+##'
 ##' # Scores
 ##'
 ##' A location in several test sets, or with several observations, shows the
@@ -176,13 +199,18 @@ validation_map_theme <- function() {
 ##' # area of a correct model is below the number given with a probability of 95%.
 ##' plot_cross_validation(result)
 ##' plot_cross_validation(result, style = "histogram")
+##' # The calibration in the north and in the south of the data
+##' northing <- sf::st_coordinates(example_data)[, 2]
+##' half <- ifelse(northing > median(northing), "North", "South")
+##' plot_cross_validation(result, model = "covariate", groups = half)
 ##' # Where the model with the covariate predicts better or worse
 ##' plot_cross_validation(result, type = "score", reference = "intercept")
 ##' @export
 plot_cross_validation <- function(x, type = c("calibration", "score"),
                                   style = c("curve", "histogram"),
                                   score = c("CRPS", "SCRPS"),
-                                  reference = NULL, model = NULL, bins = 10,
+                                  reference = NULL, model = NULL,
+                                  groups = NULL, bins = 10,
                                   colour = "#00857F", ...) {
   check_supplied(x)
   check_plot_object(x, "RiskMap_cross_validation", "plot_cross_validation",
@@ -207,11 +235,12 @@ plot_cross_validation <- function(x, type = c("calibration", "score"),
   models <- x$calibration$area$model
   check_assessed_model(model, models, "model", several = TRUE)
   check_assessed_model(reference, models, "reference")
-  check_plot_type(type, style, given, reference)
+  check_plot_type(type, style, given, reference, groups)
   shown <- if (is.null(model)) models else models[models %in% model]
 
   if (type == "calibration") {
-    plot_calibration(x, shown, style, bins, colour)
+    groups <- read_calibration_groups(groups, x, shown)
+    plot_calibration(x, shown, groups, style, bins, colour)
   } else {
     plot_scores(x, shown, score, reference)
   }
@@ -224,14 +253,16 @@ plot.RiskMap_cross_validation <- function(x, ...) plot_cross_validation(x, ...)
 
 ##' Stop at arguments that the type of plot doesn't have
 ##' @noRd
-check_plot_type <- function(type, style, given, reference,
+check_plot_type <- function(type, style, given, reference, groups,
                             call = rlang::caller_env()) {
   if (type == "calibration" && (given[["score"]] || !is.null(reference))) {
     arg <- if (given[["score"]]) "score" else "reference"
     abort_input("{.arg {arg}} is for maps, with {.code type = \"score\"}.", arg = arg, call = call)
   }
-  if (type == "score" && (given[["style"]] || given[["colour"]])) {
-    arg <- if (given[["style"]]) "style" else "colour"
+  if (type == "score" &&
+      (given[["style"]] || given[["colour"]] || !is.null(groups))) {
+    arg <- if (given[["style"]]) "style" else if (given[["colour"]]) "colour" else
+      "groups"
     abort_input("{.arg {arg}} is for {.code type = \"calibration\"}.", arg = arg, call = call)
   }
   if (given[["bins"]] && (type == "score" || style == "curve")) {
@@ -240,18 +271,87 @@ check_plot_type <- function(type, style, given, reference,
   invisible(TRUE)
 }
 
-##' The calibration panels of some models of a cross-validation
+##' Stop at a cross-validation without scores
 ##' @noRd
-plot_calibration <- function(x, models, style, bins, colour) {
-  area <- x$calibration$area
+abort_no_scores <- function(call = rlang::caller_env()) {
+  abort_input("{.arg x} has no scores to assess the calibration with.", arg = "x", call = call)
+}
+
+##' The largest number of groups whose calibration is drawn
+##' @noRd
+max_calibration_groups <- function() 20L
+
+##' The groups whose calibration is drawn, as a factor
+##'
+##' Its levels are the groups with an observation that some of the models has
+##' scores for. The observations without a group are left out, and a message
+##' says how many they are.
+##' @param groups As given to `plot_cross_validation()`.
+##' @param models The names of the models shown.
+##' @return A factor with a value for each row of the data, or `NULL` without
+##'   groups.
+##' @noRd
+read_calibration_groups <- function(groups, x, models,
+                                    call = rlang::caller_env()) {
+  if (is.null(groups)) return(NULL)
+  n_rows <- length(x$test_sets$location)
+  if (!is.atomic(groups) || !is.null(dim(groups))) {
+    abort_input("{.arg groups} must be a vector with the group of each row of the data, not {.obj_type_friendly {groups}}.", arg = "groups", call = call)
+  }
+  if (length(groups) != n_rows) {
+    abort_input("{.arg groups} must have a value for each row of the data, {n_rows}, not {length(groups)}.", arg = "groups", call = call)
+  }
+  scores <- x$scores[x$scores$model %in% models &
+                       !is.na(x$scores$pit_lower), ]
+  scored <- sort(unique(scores$row))
+  if (!length(scored)) abort_no_scores(call)
+  simulated <- x$calibration$simulated_pit
+  if (any(vapply(unique(scores$model), function(name) is.null(simulated[[name]]),
+                 logical(1)))) {
+    abort_input(c("{.arg x} doesn't have the simulated values that {.arg groups} needs, because an earlier version of RiskMap made it.", "i" = "Run {.fn assess_prediction} again."), arg = "x", call = call)
+  }
+  groups[is.na(groups)] <- NA
+  shown <- factor(groups[scored])
+  if (!nlevels(shown)) {
+    abort_input("{.arg groups} has no group for any of the observations with scores.", arg = "groups", call = call)
+  }
+  if (nlevels(shown) > max_calibration_groups()) {
+    abort_input(c("{.arg groups} must have at most {max_calibration_groups()} groups, not {nlevels(shown)}.", "i" = "Join some of them, or use {.fn cut} to divide a number into a few classes."), arg = "groups", call = call)
+  }
+  n_without <- sum(is.na(shown))
+  if (n_without) {
+    riskmap_inform("{n_without} observation{?s} without a group in {.arg groups} {?is/are} left out.")
+  }
+  factor(groups, levels = levels(shown))
+}
+
+##' The calibration panels of some models of a cross-validation
+##'
+##' The panels are named after the models or, with groups, numbered, and their
+##' titles give the model, when there are several, and the group.
+##' @param groups The result of `read_calibration_groups()`.
+##' @noRd
+plot_calibration <- function(x, models, groups, style, bins, colour) {
+  if (is.null(groups)) {
+    calibration <- x$calibration
+    binary <- binary_models(x)
+  } else {
+    calibration <- group_calibration(x, models, groups)
+    panels <- calibration$panels
+    titles <- paste0(if (length(models) > 1L) paste0(panels$model, "\n"),
+                     panels$group, " (", panels$n, ")")
+    binary <- panels$binary
+    models <- names(titles) <- names(binary) <- calibration$area$model
+  }
+  area <- calibration$area
   area <- area[match(models, area$model), ]
   area <- area[is.finite(area$PIT_area), ]
   if (!nrow(area)) {
-    abort_input("{.arg x} has no scores to assess the calibration with.", arg = "x")
+    abort_no_scores()
   }
   # The area, the limit and the band of binary outcomes are not a check of
   # calibration, so these panels show none of them.
-  binary <- unname(binary_models(x)[area$model])
+  binary <- unname(binary[area$model])
   # A limit needs at least 19 simulated curves.
   limited <- is.finite(area$PIT_area_limit) & !binary
   digits <- area_digits(area$PIT_area[limited], area$PIT_area_limit[limited])
@@ -265,9 +365,10 @@ plot_calibration <- function(x, models, style, bins, colour) {
   area$model <- factor(area$model, levels = models)
   colours <- validation_palette(colour)
   out <- if (style == "curve") {
-    plot_calibration_curves(x, models, area, banded, colours)
+    plot_calibration_curves(calibration, models, area, banded, colours)
   } else {
-    plot_calibration_histograms(x, models, area, banded, bins, colours)
+    plot_calibration_histograms(calibration, models, area, banded, bins,
+                                colours)
   }
   out <- out +
     scale_x_continuous(breaks = seq(0, 1, 0.25),
@@ -277,6 +378,12 @@ plot_calibration <- function(x, models, style, bins, colour) {
                                       linewidth = 0.4))
   if (style == "histogram") {
     out <- out + theme(aspect.ratio = 1, panel.grid = element_blank())
+  }
+  if (!is.null(groups)) {
+    # The models in rows and the groups in columns.
+    columns <- if (length(models) > nlevels(groups)) nlevels(groups)
+    return(out + facet_wrap(vars(.data$model), ncol = columns, drop = FALSE,
+                            labeller = as_labeller(titles)))
   }
   if (length(models) > 1L) out <- out + facet_wrap(vars(.data$model))
   out
@@ -313,10 +420,13 @@ area_labels <- function(area, colours, y, vjust) {
 }
 
 ##' The calibration curves of the models, with the band of a correct model
+##' @param calibration The `calibration` of a cross-validation, or that of its
+##'   groups, whose numbers stand for the names of the models.
 ##' @param banded The models whose band is drawn.
 ##' @noRd
-plot_calibration_curves <- function(x, models, area, banded, colours) {
-  curves <- x$calibration$curves
+plot_calibration_curves <- function(calibration, models, area, banded,
+                                    colours) {
+  curves <- calibration$curves
   curves <- curves[curves$model %in% models, ]
   curves$model <- factor(curves$model, levels = models)
   band <- curves[curves$model %in% banded, ]
@@ -375,16 +485,17 @@ curve_outside_band <- function(curves, tolerance = 1e-8) {
 }
 
 ##' The histograms of the PIT of the models, with the band of a correct model
+##' @param calibration As in `plot_calibration_curves()`.
 ##' @param banded The models whose band is drawn.
 ##' @noRd
-plot_calibration_histograms <- function(x, models, area, banded, bins,
-                                        colours) {
+plot_calibration_histograms <- function(calibration, models, area, banded,
+                                        bins, colours) {
   bars <- do.call(rbind, lapply(as.character(area$model), function(name) {
-    curve <- x$calibration$curves
+    curve <- calibration$curves
     curve <- t(curve$curve[curve$model == name])
     height <- as.numeric(pit_histogram(curve, bins))
     band <- calibration_band(
-      height, pit_histogram(x$calibration$simulated[[name]], bins)
+      height, pit_histogram(calibration$simulated[[name]], bins)
     )
     data.frame(model = name, bin = seq_len(bins), height = height,
                lower = band$lower, upper = band$upper)

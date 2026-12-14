@@ -199,7 +199,8 @@ test_that("the result has a row for each model and test observation", {
   expect_identical(out$family, c(a = "gaussian", b = "gaussian"))
   expect_named(out$failures, c("model", "test_set", "message"))
   expect_identical(nrow(out$failures), 0L)
-  expect_named(out$calibration, c("area", "curves", "simulated"))
+  expect_named(out$calibration, c("area", "curves", "simulated",
+                                  "simulated_pit"))
   expect_identical(out$calibration$area$model, c("a", "b"))
   expect_identical(unique(out$calibration$curves$model), c("a", "b"))
   expect_identical(nrow(out$calibration$curves), 202L)

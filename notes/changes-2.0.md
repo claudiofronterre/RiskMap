@@ -2148,14 +2148,22 @@ With `reference` it gives the differences of the scores from those of a model,
 with standard errors that treat the observations as independent. The scores of
 each test set are no longer printed. `to_table()` takes `reference` too.
 - `plot_cross_validation()` takes `type`, `"calibration"` or `"score"`, `style`,
-`"curve"` or `"histogram"`, `score`, `reference`, `model`, `bins` and `colour`,
-instead of `metric`, `pit_mode`, `pit_test_set`, `combine_pit` and `model`. Each model
+`"curve"` or `"histogram"`, `score`, `reference`, `model`, `groups`, `bins` and
+`colour`, instead of `metric`, `pit_mode`, `pit_test_set`, `combine_pit` and `model`. Each model
 has a calibration panel with the 95% joint band of a correct model and the area with
 its limit, the part of the curve outside the band is orange, and the histogram is the nonrandomised one of Czado, Gneiting and Held
 (2009). With `reference`, the maps show differences of scores on a diverging scale,
 green where they are better and orange where they are worse, which readers with red
 and green deficiencies can tell apart. The scales of the maps end at the 98th
 percentile.
+- With `groups`, a vector with the group of each row of the data,
+`plot_cross_validation()` draws the calibration of each model in each group, with
+the area, the limit and the band of its own observations. The result of
+`assess_prediction()` keeps the simulated PIT values of each observation for it, in
+`calibration$simulated_pit`, for each model of 1,000 observations about 8 MB for
+Gaussian responses, and from 4 MB for counts up to about 50 to 15 MB for counts in
+the thousands. At most 20 groups are drawn, and observations without a group are
+left out with a message (#430).
 - The areas and limits printed on the panels of `plot_cross_validation()` have
 three decimals, or as many as it takes, up to six, to tell each area from its
 limit.
