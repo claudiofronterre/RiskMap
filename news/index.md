@@ -179,6 +179,14 @@ in the source repository.
   given, every value belongs to a class, those beyond the `breaks` to
   the end classes, covariates can have any name, and a prediction at a
   sampled location uses what the data say about its nugget.
+- [`assess_simulation()`](https://claudiofronterre.github.io/RiskMap/reference/assess_simulation.md)
+  also assesses the bias of the predictive mean and the coverage and
+  width of prediction intervals at `level`, by default with every
+  measure that its arguments allow, and
+  [`summary()`](https://rdrr.io/r/base/summary.html) gives each average
+  with its Monte Carlo standard error and the differences of the models
+  from `reference` over the same simulations
+  ([\#433](https://github.com/claudiofronterre/RiskMap/issues/433)).
 
 #### Plots, printing and messages
 

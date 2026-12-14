@@ -1,8 +1,10 @@
 # Print Simulation Results
 
-Prints a concise summary of simulation results from a
-`RiskMap_assess_simulation` object, including average metrics by
-category and a summary of overall correct classification (CC).
+Prints the summary of an assessment from
+[`assess_simulation()`](https://claudiofronterre.github.io/RiskMap/reference/assess_simulation.md).
+For each spatial scale, it gives the average of each measure over the
+simulations with its Monte Carlo standard error, the differences of the
+other models from the reference, and the classification.
 
 ## Usage
 

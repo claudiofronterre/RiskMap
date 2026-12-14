@@ -167,6 +167,8 @@
 <li>
 <code><a href="../reference/specify_glgpm.html">specify_glgpm()</a></code> and <code><a href="../reference/simulate_glgpm.html">simulate_glgpm()</a></code> simulate data and surfaces from a model, and <code><a href="../reference/assess_simulation.html">assess_simulation()</a></code> assesses predictions on them.</li>
 <li>In <code><a href="../reference/assess_simulation.html">assess_simulation()</a></code> the classification is assessed by default only when <code>breaks</code> are given, every value belongs to a class, those beyond the <code>breaks</code> to the end classes, covariates can have any name, and a prediction at a sampled location uses what the data say about its nugget.</li>
+<li>
+<code><a href="../reference/assess_simulation.html">assess_simulation()</a></code> also assesses the bias of the predictive mean and the coverage and width of prediction intervals at <code>level</code>, by default with every measure that its arguments allow, and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> gives each average with its Monte Carlo standard error and the differences of the models from <code>reference</code> over the same simulations (<a href="https://github.com/claudiofronterre/RiskMap/issues/433" class="external-link">#433</a>).</li>
 </ul></div>
 <div class="section level4">
 <h4 id="plots-printing-and-messages-2-0-0">Plots, printing and messages<a class="anchor" aria-label="anchor" href="#plots-printing-and-messages-2-0-0"></a></h4>

@@ -13,8 +13,9 @@ assess_simulation(
   aggregate = NULL,
   boundaries = NULL,
   label = NULL,
-  objective = if (is.null(breaks)) "mse" else c("mse", "classify"),
+  objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify"),
   breaks = NULL,
+  level = 0.95,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
   messages = getOption("RiskMap.messages", TRUE)
@@ -89,10 +90,13 @@ assess_simulation(
 
 - objective:
 
-  The measures of predictive performance, `"mse"` for the mean squared
-  error of the predictive mean, `"classify"` for the classification into
-  the classes of `breaks`, or both. By default the mean squared error,
-  and the classification as well when `breaks` are given.
+  The measures of predictive performance, one or more of `"mse"`, the
+  mean squared error of the predictive mean, `"bias"`, its mean error,
+  `"coverage"`, the share of true values within the prediction intervals
+  at `level` and the mean width of those intervals, and `"classify"`,
+  the classification into the classes of `breaks`. By default every
+  measure that the other arguments allow, so the classification only
+  when `breaks` are given.
 
 - breaks:
 
@@ -102,7 +106,16 @@ assess_simulation(
   A class includes its upper boundary, the lowest class also includes
   the first boundary, and values beyond the boundaries belong to the end
   classes, so every value has a class. Required if `objective` includes
-  `"classify"`, which it does by default when `breaks` are given.
+  `"classify"`, which it does by default when `breaks` are given, and an
+  error otherwise.
+
+- level:
+
+  Number strictly between zero and one giving the probability covered by
+  the prediction intervals, as in
+  [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md).
+  Used only when `objective` includes `"coverage"`, and an error if
+  given otherwise.
 
 - control_mcmc:
 
@@ -132,9 +145,10 @@ A list of class `RiskMap_assess_simulation`:
 - objective:
 
   One element per requested `spatial_scale` (`"location"` and/or
-  `"area"`), each holding `mse`, a matrix with one row per model and one
-  column per simulation, and/or `classify`, the classification metrics
-  of each model and simulation.
+  `"area"`). Each holds, for the measures of `objective`, the matrices
+  `mse`, `bias`, `coverage` and `width`, with one row per model and one
+  column per simulation, and `classify`, the classification metrics of
+  each model and simulation.
 
 - fits:
 
@@ -151,6 +165,15 @@ A list of class `RiskMap_assess_simulation`:
 - n_sim, spatial_scale:
 
   The number of simulations and the spatial scales assessed.
+
+- n_units:
+
+  The number of locations and of areas assessed, named by spatial scale.
+
+- level:
+
+  The level of the prediction intervals, when `objective` includes
+  `"coverage"`.
 
 ## Details
 
@@ -176,6 +199,19 @@ and when areas are assessed the locations with the same coordinates
 share it. Binomial, Poisson and negative binomial candidates are
 refitted with the denominators or exposures of the generating model,
 whatever their own.
+
+The measures are computed for each simulation and model over the
+locations or areas assessed. The mean squared error and the bias average
+the squared and the plain differences between the predictive mean and
+the true target. The coverage is the share of true targets within their
+equal-tailed prediction intervals, which are computed from the
+predictive draws as in
+[`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md),
+and the width is the mean width of those intervals. A bias near zero can
+hide errors of opposite sign, and intervals that are too wide also
+cover, so bias goes with the mean squared error and coverage with width.
+[summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_assess_simulation.md)
+averages each measure over the simulations.
 
 For classification, the true class of a location or area is the class of
 its true target, and the predicted class is the most probable one, which
