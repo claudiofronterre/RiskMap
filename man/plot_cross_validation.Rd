@@ -7,7 +7,7 @@
 \usage{
 plot_cross_validation(
   x,
-  type = c("calibration", "score"),
+  type = c("calibration", "score", "interval"),
   style = c("curve", "histogram"),
   score = c("CRPS", "SCRPS"),
   reference = NULL,
@@ -23,8 +23,9 @@ plot_cross_validation(
 \arguments{
 \item{x}{The result of \code{\link[=assess_prediction]{assess_prediction()}}.}
 
-\item{type}{What to draw, the \code{"calibration"} of each model (the default)
-or a map of a \code{"score"}.}
+\item{type}{What to draw, the \code{"calibration"} of each model (the default),
+a map of a \code{"score"}, or the predictive \code{"interval"} of each test
+outcome with its observed value.}
 
 \item{style}{For the calibration, a \code{"curve"} (the default) or a
 \code{"histogram"}.}
@@ -37,15 +38,17 @@ mapped as differences from its scores.}
 
 \item{model}{Names of the models to include, all of them by default.}
 
-\item{groups}{For the calibration, an optional vector with the group of each
-row of the data the models are fitted to, such as a region. Each model
-then has a panel for each group. A factor gives the order of the groups.}
+\item{groups}{For the calibration, optional groups of the rows of the data
+the models are fitted to, such as regions, as the name of a column of the
+data or as a vector with the group of each row. Each model then has a
+panel for each group. A factor gives the order of the groups.}
 
 \item{bins}{The number of bins of a histogram, 5, 10 (the default) or 20.}
 
 \item{colour}{For the calibration, the colour of the curves. The histograms
-and the bands have paler versions of it. The maps of scores have scales of
-their own and don't take it.}
+and the bands have paler versions of it. For the intervals, the colour of
+the first model, and the others have colours of their own. The maps of
+scores have scales of their own and don't take it.}
 
 \item{...}{For \code{plot()}, the arguments of \code{plot_cross_validation()}. For
 \code{plot_cross_validation()}, not used, and an error if given, so that a
@@ -57,8 +60,8 @@ A \pkg{ggplot2} object, to which components can be added.
 }
 \description{
 Draws the calibration of the models of a cross-validation by
-\code{\link[=assess_prediction]{assess_prediction()}}, or maps their scores, as \code{plot()} of the result
-does.
+\code{\link[=assess_prediction]{assess_prediction()}}, maps their scores, or draws the predictive intervals
+of the test outcomes, as \code{plot()} of the result does.
 }
 \section{Calibration}{
 The curve is the cumulative distribution of the PIT values. For Gaussian
@@ -113,11 +116,33 @@ make them from the outcome. Observations chosen because they are low, for
 example, have low PIT values even under a correct model. Each group of a
 correct model is above its limit with a probability of 5\%, so with many
 groups some are above it by chance, and the band of a small group is wide.
+
+The outcomes pooled by \code{assess_prediction(pool = TRUE)} are already those of
+groups, so their calibration is drawn without \code{groups}.
+}
+
+\section{Predictive intervals}{
+With \code{type = "interval"}, each test outcome has its 50\% predictive interval,
+the thick line, its 90\% interval, the thin line, and the median of its
+predictive distribution, the dot, with its observed value as a cross. The
+models are side by side in colours of their own. The outcomes of
+\code{assess_prediction(pool = TRUE)} are those of the groups, with the name of
+each group on the axis, and the others are the test observations, ordered
+by their observed values, with their rows on the axis when there are at
+most 40. A binomial outcome is the share of positives. With repeated test
+sets each repeat has a panel, the first four of them. An observation in
+several test sets of a repeat has an interval for each.
+
+A cross outside the 90\% interval of a model is an outcome that the model
+predicts poorly. A correct model has about one cross in ten outside its
+90\% interval, but neighbouring outcomes are poorly predicted together, so
+the number outside varies more than for independent outcomes.
 }
 
 \section{Scores}{
 A location in several test sets, or with several observations, shows the
-mean of its scores. The panels of the models share one colour scale, on
+mean of its scores. Pooled outcomes are not mapped, since they belong to
+groups rather than to locations, and their intervals show them. The panels of the models share one colour scale, on
 which darker colours are worse scores. Few locations often have scores far
 from the others, and then the maps of the models look alike, and their
 differences from a \code{reference} tell more. Negative differences are
@@ -152,6 +177,8 @@ half <- ifelse(northing > median(northing), "North", "South")
 plot_cross_validation(result, model = "covariate", groups = half)
 # Where the model with the covariate predicts better or worse
 plot_cross_validation(result, type = "score", reference = "intercept")
+# The predictive interval of each test observation
+plot_cross_validation(result, type = "interval")
 }
 \references{
 Czado, C., Gneiting, T., & Held, L. (2009). Predictive model assessment

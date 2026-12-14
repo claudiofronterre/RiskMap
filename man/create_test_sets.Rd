@@ -11,7 +11,9 @@ create_test_sets(
   size = NULL,
   min_dist = NULL,
   repeats = 1,
-  seed = NULL
+  seed = NULL,
+  groups = NULL,
+  fraction = 1
 )
 }
 \arguments{
@@ -20,17 +22,19 @@ fitted to, or a fit from \code{\link[=glgpm]{glgpm()}}.}
 
 \item{method}{How the test sets are made.
 \itemize{
-\item \code{"leave_one_out"} (the default) has one location in each test set.
-\item \code{"random"} divides the locations at random into \code{n_sets} sets of about
-equal size.
+\item \code{"leave_one_out"} (the default) has one location in each test set, or
+one group with \code{groups}.
+\item \code{"random"} divides the locations, or the groups, at random into
+\code{n_sets} sets of about equal size.
 \item \code{"cluster"} divides the locations into \code{n_sets} spatial clusters, by
 k-means on their coordinates.
 \item \code{"spaced"} draws \code{n_sets} test sets of \code{size} locations that are at
 least \code{min_dist} apart.
 }}
 
-\item{n_sets}{The number of test sets, 10 by default. With
-\code{"leave_one_out"} it is the number of locations, and it can't be given.}
+\item{n_sets}{The number of test sets, 10 by default, or the number of
+groups if there are fewer. With \code{"leave_one_out"} it is the number of
+locations or groups, and it can't be given.}
 
 \item{size}{For \code{"spaced"} only, the number of locations in each test set.}
 
@@ -39,10 +43,26 @@ locations of a test set, in the units of distance of the model, which
 are kilometres for an \code{sf} object and \code{distance_units} for a fit.}
 
 \item{repeats}{The number of times that a \code{"random"} or \code{"cluster"}
-division is repeated, which gives \code{repeats} times \code{n_sets} test sets.}
+division is repeated, which gives \code{repeats} times \code{n_sets} test sets. With
+\code{groups} and \code{fraction} below 1, leave-one-out test sets can be repeated
+too, each time with other locations of each group.}
 
 \item{seed}{Optional non-negative integer that makes the test sets
 reproducible. The caller's random number state is restored on exit.}
+
+\item{groups}{Optional group of each row of the data, such as an area,
+for \code{"leave_one_out"} and \code{"random"}. Either the name of a column of
+\code{data}, or of the data of the fit, or a vector with a value for each
+row. The test sets then hold out groups instead of locations. Records
+at the same location must be in the same group. Rows without a group
+are never tested and are in every training set. A factor gives the order
+of the groups, and its levels without rows give no test set.}
+
+\item{fraction}{With \code{groups}, the share of the locations of each group
+that a test set holds out, 1 (the default) for all of them. Below 1, each
+test set holds out that share of the locations of each of its groups,
+rounded down, drawn at random, and at least one location. A group with
+one location is held out whole.}
 }
 \value{
 An object of class \code{RiskMap_test_sets}, a list with
@@ -59,6 +79,11 @@ of the data, in the units of distance.}
 \item{crs}{The projected CRS.}
 \item{location}{The distinct location of each row of the data.}
 \item{min_dist, size}{As given.}
+\item{groups}{The group of each row of the data, a factor, or \code{NULL}
+without groups.}
+\item{group_variable}{The name of the column of the groups, or \code{NULL}.}
+\item{fraction}{As given, or \code{NULL} without groups.}
+\item{variables}{The columns of the data, without the geometry.}
 }
 }
 \description{
@@ -97,6 +122,21 @@ least \code{min_dist} from those kept so far, until \code{size} locations are ke
 or every location has been visited. A test set can therefore have fewer
 than \code{size} locations, and a warning says so.
 }
+\section{Groups}{
+Test sets of groups check predictions for areas, such as the districts of
+a map, where the data have few or no locations. A test set that holds out a
+whole group is predicted from the other groups, as an area without data
+is. With \code{fraction} below 1 the rest of the group is in the training data,
+as for an area with a few surveyed locations. With
+\code{assess_prediction(pool = TRUE)} the outcomes of each group are pooled,
+and the predictions of the pooled outcomes are scored. The test sets keep
+the groups and the columns of the data, so that \code{\link[=assess_prediction]{assess_prediction()}} and
+\code{\link[=plot_cross_validation]{plot_cross_validation()}} can use them.
+
+Spatial clusters of groups and spaced test sets of groups are not
+available.
+}
+
 \section{Test sets made by another package}{
 \code{\link[=assess_prediction]{assess_prediction()}} also takes a list with one element for each test
 set, the row numbers of the test observations or a list of the training
@@ -134,6 +174,15 @@ plot(clusters)
 # Ten test sets of five locations at least 50 km apart
 create_test_sets(example_data, method = "spaced", n_sets = 10, size = 5,
                  min_dist = 50, seed = 1)
+
+# One group at a time, and half of the locations of one group at a time,
+# three times
+example_data$half <- ifelse(sf::st_coordinates(example_data)[, 2] >
+                              median(sf::st_coordinates(example_data)[, 2]),
+                            "North", "South")
+create_test_sets(example_data, groups = "half")
+create_test_sets(example_data, groups = "half", fraction = 0.5,
+                 repeats = 3, seed = 1)
 }
 \references{
 Milà, C., Mateu, J., Pebesma, E. & Meyer, H. (2022). Nearest neighbour

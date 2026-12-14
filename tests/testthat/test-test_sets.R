@@ -327,3 +327,194 @@ test_that("test sets must belong to the data of the fits", {
     "test_sets", "same rows in the same order"
   )
 })
+
+# The data of test_set_data() with an area for each location, "A" to "D" from
+# west to east, and a factor with the areas in another order.
+group_test_data <- function() {
+  data <- test_set_data()
+  east <- st_coordinates(data)[, 1]
+  data$area <- c("A", "B", "C", "D")[findInterval(east, c(0, 2.5e4, 5e4, 7.5e4))]
+  data$area_factor <- factor(data$area, levels = c("D", "C", "B", "A", "E"))
+  data
+}
+
+test_that("leave-one-out test sets of groups hold out one group each", {
+  data <- group_test_data()
+  sets <- create_test_sets(data, groups = "area")
+  expect_complementary(sets)
+  expect_identical(sets$method, "leave_one_out")
+  expect_length(sets$sets, 4L)
+  for (k in 1:4) {
+    expect_identical(sets$sets[[k]]$test, which(data$area == LETTERS[k]))
+  }
+  expect_identical(sets$groups, factor(data$area))
+  expect_identical(sets$group_variable, "area")
+  expect_identical(sets$fraction, 1)
+  expect_identical(sets$repetition, rep(1L, 4))
+  # The columns of the data are kept, without the geometry.
+  expect_identical(sets$variables, st_drop_geometry(data))
+  # A vector gives the same test sets, without the name of a column.
+  by_vector <- create_test_sets(data, groups = data$area)
+  expect_identical(by_vector$sets, sets$sets)
+  expect_null(by_vector$group_variable)
+  # A factor gives their order, and its levels without rows no test set.
+  by_factor <- create_test_sets(data, groups = "area_factor")
+  expect_length(by_factor$sets, 4L)
+  expect_identical(by_factor$sets, rev(sets$sets))
+  expect_identical(levels(by_factor$groups), c("D", "C", "B", "A"))
+  # The column of the data of a fit.
+  fit_data <- gaussian_intercept_model$data
+  fit_data$half <- ifelse(st_coordinates(fit_data)[, 1] > 5000, "east", "west")
+  fit <- gaussian_intercept_model
+  fit$data <- fit_data
+  from_fit <- create_test_sets(fit, groups = "half")
+  expect_identical(lapply(from_fit$sets, `[[`, "test"),
+                   unname(split(seq_len(fixture_n), fit_data$half)))
+})
+
+test_that("rows without a group are in every training set", {
+  data <- group_test_data()
+  data$area[data$area == "B"] <- NA
+  expect_message(sets <- create_test_sets(data, groups = "area"),
+                 "never tested")
+  expect_length(sets$sets, 3L)
+  without <- which(is.na(data$area))
+  for (set in sets$sets) {
+    expect_true(all(without %in% set$train))
+    expect_identical(sort(c(set$train, set$test)), seq_len(nrow(data)))
+  }
+  expect_match(squish(capture.output(print(sets))),
+               "rows without a group are in every training set", fixed = TRUE)
+})
+
+test_that("records at the same location must be in the same group", {
+  data <- group_test_data()
+  # Rows 21 and 31 are at the same location.
+  data$area[31] <- if (data$area[21] == "A") "B" else "A"
+  expect_input_error(create_test_sets(data, groups = "area"), "groups",
+                     "1 location has records in different groups")
+  data$area[31] <- NA
+  expect_input_error(create_test_sets(data, groups = "area"), "groups",
+                     "with and without a group")
+})
+
+test_that("a fraction of the locations of each group is held out", {
+  data <- group_test_data()
+  sets <- create_test_sets(data, groups = "area", fraction = 0.5, repeats = 3,
+                           seed = 1)
+  expect_length(sets$sets, 12L)
+  expect_identical(sets$repetition, rep(1:3, each = 4))
+  expect_identical(sets$fraction, 0.5)
+  locations <- tapply(sets$location, data$area, function(x) length(unique(x)))
+  for (k in seq_along(sets$sets)) {
+    set <- sets$sets[[k]]
+    area <- LETTERS[(k - 1) %% 4 + 1]
+    expect_true(all(data$area[set$test] == area))
+    # Half of the locations, rounded down, and every record of each.
+    expect_identical(length(unique(sets$location[set$test])),
+                     as.integer(max(1, floor(locations[[area]] / 2))))
+    expect_false(any(sets$location[set$test] %in% sets$location[set$train]))
+  }
+  # Each repeat holds out other locations.
+  expect_false(identical(sets$sets[[1]]$test, sets$sets[[5]]$test))
+  expect_identical(create_test_sets(data, groups = "area", fraction = 0.5,
+                                    repeats = 3, seed = 1), sets)
+  # A group with one location is held out whole, at any fraction.
+  data$area[data$area == "A"][-1] <- "B"
+  single <- create_test_sets(data, groups = "area", fraction = 0.1, seed = 1)
+  expect_identical(single$sets[[1]]$test, which(data$area == "A"))
+  expect_length(single$sets[[1]]$test, 1L)
+  # A tenth of the locations of a larger group, rounded down.
+  n_b <- length(unique(single$location[data$area == "B"]))
+  expect_length(unique(single$location[single$sets[[2]]$test]),
+                max(1L, floor(n_b / 10)))
+})
+
+test_that("groups are divided at random", {
+  data <- group_test_data()
+  sets <- create_test_sets(data, "random", n_sets = 2, repeats = 2,
+                           groups = "area", seed = 1)
+  expect_complementary(sets)
+  expect_length(sets$sets, 4L)
+  for (r in 1:2) {
+    tested <- lapply(sets$sets[sets$repetition == r], `[[`, "test")
+    expect_identical(sort(unlist(tested)), seq_len(nrow(data)))
+    # Every group is whole in one test set.
+    groups <- lapply(tested, function(rows) unique(data$area[rows]))
+    expect_identical(sort(unlist(groups)), LETTERS[1:4])
+    for (rows in tested) {
+      expect_identical(sort(rows),
+                       which(data$area %in% unique(data$area[rows])))
+    }
+  }
+  # As many test sets as groups by default, when they are fewer than ten.
+  expect_length(create_test_sets(data, "random", groups = "area",
+                                 seed = 1)$sets, 4L)
+  # A fraction of the locations of each of the groups of a test set.
+  part <- create_test_sets(data, "random", n_sets = 2, groups = "area",
+                           fraction = 0.5, seed = 1)
+  expect_lt(length(unlist(lapply(part$sets, `[[`, "test"))), nrow(data))
+  expect_match(squish(capture.output(print(part))),
+               "4 groups of area divided at random, with 50% of the locations of each held out",
+               fixed = TRUE)
+})
+
+test_that("create_test_sets() checks the groups", {
+  data <- group_test_data()
+  expect_input_error(create_test_sets(data, "cluster", groups = "area"),
+                     "groups", "method = \"random\"")
+  expect_input_error(create_test_sets(data, "spaced", size = 2, min_dist = 1,
+                                      groups = "area"),
+                     "groups", "distance apart")
+  expect_input_error(create_test_sets(data, groups = "region"), "groups",
+                     "\"region\" doesn't")
+  expect_input_error(create_test_sets(data, groups = NA_character_), "groups")
+  expect_input_error(create_test_sets(data, groups = c("A", "B")), "groups",
+                     "40, not 2")
+  expect_input_error(create_test_sets(data, groups = list(data$area)),
+                     "groups")
+  expect_input_error(create_test_sets(data, groups = rep(NA, 40)), "groups",
+                     "some of the rows")
+  expect_input_error(create_test_sets(data, groups = rep("A", 40)), "groups",
+                     "leave training data")
+  expect_input_error(create_test_sets(data, groups = "area", n_sets = 2),
+                     "n_sets", "one test set for each group")
+  expect_input_error(create_test_sets(data, "random", groups = "area",
+                                      n_sets = 5), "n_sets",
+                     "number of groups, 4")
+  expect_input_error(create_test_sets(data, "random", groups = "area",
+                                      n_sets = 1), "n_sets", "at least 2")
+  expect_input_error(create_test_sets(data, fraction = 0.5), "fraction",
+                     "only with `groups`")
+  expect_input_error(create_test_sets(data, groups = "area", fraction = 0),
+                     "fraction", "above 0")
+  expect_input_error(create_test_sets(data, groups = "area", fraction = 1.5),
+                     "fraction")
+  expect_input_error(create_test_sets(data, groups = "area", repeats = 2),
+                     "repeats", "Give `fraction` below 1")
+})
+
+test_that("print() describes test sets of groups", {
+  data <- group_test_data()
+  printed <- function(x) squish(capture.output(print(x)))
+  expect_match(printed(create_test_sets(data, groups = "area")),
+               "Leave-one-out by groups, with one of the 4 groups of area in each test set.",
+               fixed = TRUE)
+  expect_match(
+    printed(create_test_sets(data, groups = data$area, fraction = 0.25,
+                             repeats = 2, seed = 1)),
+    "one of the 4 groups in each test set and 25% of its locations held out. The division is repeated 2 times",
+    fixed = TRUE
+  )
+})
+
+test_that("test sets of groups are given to assess_prediction()", {
+  fit <- gaussian_intercept_model
+  groups <- rep(c("a", "b"), each = fixture_n / 2)
+  sets <- create_test_sets(fit, groups = groups)
+  expect_identical(read_test_sets(sets, fit), sets)
+  # Test sets given as rows keep the columns of the data of the fit.
+  user <- read_test_sets(list(1:3), fit)
+  expect_null(user$groups)
+  expect_identical(user$variables, st_drop_geometry(fit$data))
+})

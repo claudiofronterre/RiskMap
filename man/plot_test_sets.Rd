@@ -45,9 +45,11 @@ the same.
 }
 \details{
 Clusters are mapped together, with the number of each test set at its
-centre. Other test sets have a panel each, the first twelve of them, with
-the test locations in \code{colour} and the training locations in grey. Leave-one-out
-test sets are the locations themselves.
+centre, and so are leave-one-out test sets of whole groups. Other test sets
+have a panel each, the first twelve of them, with the test locations in
+\code{colour} and the training locations in grey, and a test set of one group
+has the name of the group as its title. Leave-one-out test sets of
+locations are the locations themselves.
 
 The distances are drawn as cumulative distributions. When the curve of the
 test sets is close to that of the prediction grid, the cross-validation

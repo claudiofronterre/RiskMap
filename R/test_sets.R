@@ -11,23 +11,39 @@
 ##' @param data An `sf` object with point geometries, the data the models are
 ##'   fitted to, or a fit from [glgpm()].
 ##' @param method How the test sets are made.
-##'   - `"leave_one_out"` (the default) has one location in each test set.
-##'   - `"random"` divides the locations at random into `n_sets` sets of about
-##'     equal size.
+##'   - `"leave_one_out"` (the default) has one location in each test set, or
+##'     one group with `groups`.
+##'   - `"random"` divides the locations, or the groups, at random into
+##'     `n_sets` sets of about equal size.
 ##'   - `"cluster"` divides the locations into `n_sets` spatial clusters, by
 ##'     k-means on their coordinates.
 ##'   - `"spaced"` draws `n_sets` test sets of `size` locations that are at
 ##'     least `min_dist` apart.
-##' @param n_sets The number of test sets, 10 by default. With
-##'   `"leave_one_out"` it is the number of locations, and it can't be given.
+##' @param n_sets The number of test sets, 10 by default, or the number of
+##'   groups if there are fewer. With `"leave_one_out"` it is the number of
+##'   locations or groups, and it can't be given.
 ##' @param size For `"spaced"` only, the number of locations in each test set.
 ##' @param min_dist For `"spaced"` only, the smallest distance between two
 ##'   locations of a test set, in the units of distance of the model, which
 ##'   are kilometres for an `sf` object and `distance_units` for a fit.
 ##' @param repeats The number of times that a `"random"` or `"cluster"`
-##'   division is repeated, which gives `repeats` times `n_sets` test sets.
+##'   division is repeated, which gives `repeats` times `n_sets` test sets. With
+##'   `groups` and `fraction` below 1, leave-one-out test sets can be repeated
+##'   too, each time with other locations of each group.
 ##' @param seed Optional non-negative integer that makes the test sets
 ##'   reproducible. The caller's random number state is restored on exit.
+##' @param groups Optional group of each row of the data, such as an area,
+##'   for `"leave_one_out"` and `"random"`. Either the name of a column of
+##'   `data`, or of the data of the fit, or a vector with a value for each
+##'   row. The test sets then hold out groups instead of locations. Records
+##'   at the same location must be in the same group. Rows without a group
+##'   are never tested and are in every training set. A factor gives the order
+##'   of the groups, and its levels without rows give no test set.
+##' @param fraction With `groups`, the share of the locations of each group
+##'   that a test set holds out, 1 (the default) for all of them. Below 1, each
+##'   test set holds out that share of the locations of each of its groups,
+##'   rounded down, drawn at random, and at least one location. A group with
+##'   one location is held out whole.
 ##'
 ##' @details
 ##' Choose the test sets so that the test locations are about as far from
@@ -58,6 +74,21 @@
 ##' least `min_dist` from those kept so far, until `size` locations are kept
 ##' or every location has been visited. A test set can therefore have fewer
 ##' than `size` locations, and a warning says so.
+##'
+##' # Groups
+##'
+##' Test sets of groups check predictions for areas, such as the districts of
+##' a map, where the data have few or no locations. A test set that holds out a
+##' whole group is predicted from the other groups, as an area without data
+##' is. With `fraction` below 1 the rest of the group is in the training data,
+##' as for an area with a few surveyed locations. With
+##' `assess_prediction(pool = TRUE)` the outcomes of each group are pooled,
+##' and the predictions of the pooled outcomes are scored. The test sets keep
+##' the groups and the columns of the data, so that [assess_prediction()] and
+##' [plot_cross_validation()] can use them.
+##'
+##' Spatial clusters of groups and spaced test sets of groups are not
+##' available.
 ##'
 ##' # Test sets made by another package
 ##'
@@ -96,6 +127,11 @@
 ##'   \item{crs}{The projected CRS.}
 ##'   \item{location}{The distinct location of each row of the data.}
 ##'   \item{min_dist, size}{As given.}
+##'   \item{groups}{The group of each row of the data, a factor, or `NULL`
+##'     without groups.}
+##'   \item{group_variable}{The name of the column of the groups, or `NULL`.}
+##'   \item{fraction}{As given, or `NULL` without groups.}
+##'   \item{variables}{The columns of the data, without the geometry.}
 ##' }
 ##'
 ##' @references
@@ -123,6 +159,15 @@
 ##' # Ten test sets of five locations at least 50 km apart
 ##' create_test_sets(example_data, method = "spaced", n_sets = 10, size = 5,
 ##'                  min_dist = 50, seed = 1)
+##'
+##' # One group at a time, and half of the locations of one group at a time,
+##' # three times
+##' example_data$half <- ifelse(sf::st_coordinates(example_data)[, 2] >
+##'                               median(sf::st_coordinates(example_data)[, 2]),
+##'                             "North", "South")
+##' create_test_sets(example_data, groups = "half")
+##' create_test_sets(example_data, groups = "half", fraction = 0.5,
+##'                  repeats = 3, seed = 1)
 ##' @export
 create_test_sets <- function(data,
                              method = c("leave_one_out", "random", "cluster",
@@ -131,10 +176,13 @@ create_test_sets <- function(data,
                              size = NULL,
                              min_dist = NULL,
                              repeats = 1,
-                             seed = NULL) {
+                             seed = NULL,
+                             groups = NULL,
+                             fraction = 1) {
   check_supplied(data)
   method <- match_choice(method)
-  check_test_set_arguments(method, n_sets, size, min_dist, repeats)
+  check_test_set_arguments(method, n_sets, size, min_dist, repeats,
+                           grouped = !is.null(groups), fraction = fraction)
   check_positive_integer(seed, "seed", allow_null = TRUE, allow_zero = TRUE)
   located <- locate_test_data(
     data, announce = method %in% c("cluster", "spaced")
@@ -142,6 +190,17 @@ create_test_sets <- function(data,
   n_locations <- nrow(located$locations)
   if (n_locations < 2L) {
     abort_input("{.arg data} must have at least two locations, to have training and test data.", arg = "data")
+  }
+  if (!is.null(groups)) {
+    group_variable <- if (is_column_name(groups)) groups
+    groups <- read_test_groups(groups, located)
+    if (!is.null(seed)) {
+      restore_seed <- preserve_random_seed()
+      on.exit(restore_seed(), add = TRUE)
+      set.seed(seed)
+    }
+    return(create_group_test_sets(method, located, groups, group_variable,
+                                  n_sets, repeats, fraction))
   }
   n_sets <- if (method == "leave_one_out") n_locations else n_sets %||% 10
   check_test_set_number(method, n_sets, size, n_locations)
@@ -184,19 +243,24 @@ create_test_sets <- function(data,
 ##' @noRd
 new_test_sets <- function(sets, method, located,
                           repetition = rep(1L, length(sets)),
-                          min_dist = NULL, size = NULL) {
+                          min_dist = NULL, size = NULL, groups = NULL,
+                          group_variable = NULL, fraction = NULL) {
   out <- list(sets = sets, repetition = as.integer(repetition),
               method = method, geometry = located$geometry,
               coordinates = located$coordinates,
               distance_units = located$distance_units, crs = located$crs,
-              location = located$location, min_dist = min_dist, size = size)
+              location = located$location, min_dist = min_dist, size = size,
+              groups = groups, group_variable = group_variable,
+              fraction = fraction, variables = located$variables)
   class(out) <- "RiskMap_test_sets"
   stamp_version(out)
 }
 
 ##' Check the arguments of `create_test_sets()` that depend on the method
+##' @param grouped Whether `groups` is given.
 ##' @noRd
 check_test_set_arguments <- function(method, n_sets, size, min_dist, repeats,
+                                     grouped = FALSE, fraction = 1,
                                      call = rlang::caller_env()) {
   check_positive_integer(n_sets, "n_sets", allow_null = TRUE, call = call)
   check_positive_integer(size, "size", allow_null = TRUE, call = call)
@@ -204,8 +268,24 @@ check_test_set_arguments <- function(method, n_sets, size, min_dist, repeats,
     check_positive_number(min_dist, "", arg = "min_dist", call = call)
   }
   check_positive_integer(repeats, "repeats", call = call)
+  check_range(fraction, min = 0, max = 1, call = call)
+  if (fraction == 0) {
+    abort_input("{.arg fraction} must be above 0, so that each test set holds out some locations.", arg = "fraction", call = call)
+  }
+  if (!grouped && fraction < 1) {
+    abort_input("{.arg fraction} can be below 1 only with {.arg groups}.", arg = "fraction", call = call)
+  }
+  if (grouped && method %in% c("cluster", "spaced")) {
+    hint <- if (method == "cluster") {
+      "Use {.code method = \"random\"} to divide the groups at random, or {.code method = \"leave_one_out\"} to hold out one group at a time."
+    } else {
+      "Spaced test sets draw locations a distance apart, which groups don't have."
+    }
+    abort_input(c("{.arg groups} can be given only when {.arg method} is {.val leave_one_out} or {.val random}.", "i" = hint), arg = "groups", call = call)
+  }
   if (method == "leave_one_out" && !is.null(n_sets)) {
-    abort_input("{.arg n_sets} can't be given when {.arg method} is {.val leave_one_out}, which has one test set for each location.", arg = "n_sets", call = call)
+    what <- if (grouped) "group" else "location"
+    abort_input("{.arg n_sets} can't be given when {.arg method} is {.val leave_one_out}, which has one test set for each {what}.", arg = "n_sets", call = call)
   }
   spaced <- method == "spaced"
   for (arg in c("size", "min_dist")) {
@@ -217,15 +297,122 @@ check_test_set_arguments <- function(method, n_sets, size, min_dist, repeats,
       abort_input("{.arg {arg}} can be given only when {.arg method} is {.val spaced}.", arg = arg, call = call)
     }
   }
-  if (repeats > 1 && !method %in% c("random", "cluster")) {
+  partial <- grouped && fraction < 1
+  if (repeats > 1 && !method %in% c("random", "cluster") && !partial) {
     hint <- if (spaced) {
       "Give the number of test sets in {.arg n_sets}."
+    } else if (grouped) {
+      "Leave-one-out test sets of whole groups are the same every time. Give {.arg fraction} below 1 to hold out other locations of each group each time."
     } else {
       "Leave-one-out test sets are the same every time."
     }
-    abort_input(c("{.arg repeats} can be above 1 only when {.arg method} is {.val random} or {.val cluster}.", "i" = hint), arg = "repeats", call = call)
+    abort_input(c("{.arg repeats} can be above 1 only when {.arg method} is {.val random} or {.val cluster}, or with {.arg groups} and {.arg fraction} below 1.", "i" = hint), arg = "repeats", call = call)
   }
   invisible(TRUE)
+}
+
+##' Whether a value given for groups is the name of a column
+##'
+##' A single string, since the data have at least two rows.
+##' @noRd
+is_column_name <- function(x) is.character(x) && length(x) == 1L
+
+##' The group of each row of the data, as a factor
+##'
+##' @param groups As given to `create_test_sets()`, a column name or a vector.
+##' @param located The located data (`locate_test_data()`), with the
+##'   `variables` of the data.
+##' @return A factor with a value for each row, whose levels are the groups
+##'   that have rows, in the order of the levels of a factor and sorted
+##'   otherwise.
+##' @noRd
+read_test_groups <- function(groups, located, call = rlang::caller_env()) {
+  n_rows <- length(located$location)
+  if (is_column_name(groups)) {
+    variables <- located$variables
+    if (is.na(groups) || !groups %in% names(variables)) {
+      abort_input("{.arg groups} must name a column of {.arg data}, and {.val {groups}} doesn't.", arg = "groups", call = call)
+    }
+    groups <- variables[[groups]]
+  }
+  if (!is.atomic(groups) || !is.null(dim(groups))) {
+    abort_input("{.arg groups} must be the name of a column of {.arg data} or a vector with the group of each row, not {.obj_type_friendly {groups}}.", arg = "groups", call = call)
+  }
+  if (length(groups) != n_rows) {
+    abort_input("{.arg groups} must have a value for each row of the data, {n_rows}, not {length(groups)}.", arg = "groups", call = call)
+  }
+  groups <- droplevels(as.factor(groups))
+  if (!nlevels(groups)) {
+    abort_input("{.arg groups} must give a group to some of the rows.", arg = "groups", call = call)
+  }
+  # NA is a value of its own, so that a location of rows with and without a
+  # group is found too.
+  code <- ifelse(is.na(groups), 0L, as.integer(groups))
+  n_codes <- tapply(code, located$location, function(x) length(unique(x)))
+  if (any(n_codes > 1L)) {
+    n_split <- sum(n_codes > 1L)
+    abort_input(c("Records at the same location must be in the same group, so that they are tested together.", "x" = "{n_split} location{?s} {?has/have} records in different groups, or with and without a group."), arg = "groups", call = call)
+  }
+  n_without <- sum(is.na(groups))
+  if (n_without) {
+    riskmap_inform("{n_without} row{?s} without a group {?is/are} never tested and {?is/are} in every training set.")
+  }
+  groups
+}
+
+##' Test sets that hold out groups, or a fraction of the locations of groups
+##'
+##' Leave-one-out test sets have one group each, and random ones divide the
+##' groups at random into `n_sets` sets, in each repeat. With `fraction` below
+##' 1, a random share of the locations of each group of a test set is held out.
+##' @param groups The group of each row, from `read_test_groups()`.
+##' @noRd
+create_group_test_sets <- function(method, located, groups, group_variable,
+                                   n_sets, repeats, fraction,
+                                   call = rlang::caller_env()) {
+  n_groups <- nlevels(groups)
+  # The group of each distinct location, and the locations of each group.
+  first_row <- match(seq_len(nrow(located$locations)), located$location)
+  by_group <- split(seq_along(first_row), groups[first_row])
+  if (method == "leave_one_out") {
+    n_sets <- n_groups
+  } else {
+    n_sets <- n_sets %||% min(10L, n_groups)
+    if (n_sets < 2) {
+      abort_input("{.arg n_sets} must be at least 2, so that every test set has training data.", arg = "n_sets", call = call)
+    }
+    if (n_sets > n_groups) {
+      abort_input("{.arg n_sets} must be at most the number of groups, {n_groups}, not {n_sets}.", arg = "n_sets", call = call)
+    }
+  }
+  held_out <- function(locations) {
+    if (fraction == 1) return(locations)
+    n_held <- max(1L, floor(fraction * length(locations)))
+    locations[sample.int(length(locations), n_held)]
+  }
+  locations <- unlist(lapply(seq_len(repeats), function(k) {
+    assignment <- if (method == "leave_one_out") {
+      seq_len(n_groups)
+    } else {
+      sample(rep_len(seq_len(n_sets), n_groups))
+    }
+    lapply(seq_len(n_sets), function(set) {
+      sort(unlist(lapply(by_group[assignment == set], held_out),
+                  use.names = FALSE))
+    })
+  }), recursive = FALSE)
+  sets <- lapply(locations, function(tested) {
+    in_test <- located$location %in% tested
+    list(train = which(!in_test), test = which(in_test))
+  })
+  without_training <- which(lengths(lapply(sets, `[[`, "train")) == 0L)
+  if (length(without_training)) {
+    abort_input("{.arg groups} must leave training data for every test set, and test set {without_training[1L]} holds out every row.", arg = "groups", call = call)
+  }
+  new_test_sets(sets, method, located,
+                repetition = rep(seq_len(repeats), each = n_sets),
+                groups = groups, group_variable = group_variable,
+                fraction = fraction)
 }
 
 ##' Check the number and the size of the test sets against the locations
@@ -256,7 +443,8 @@ check_test_set_number <- function(method, n_sets, size, n_locations,
 ##'   projected, when the test sets depend on it.
 ##' @return A list with the `geometry` of the rows in their own CRS, their
 ##'   projected `coordinates` in `distance_units`, the projected `crs`, the
-##'   distinct `locations` and the `location` of each row.
+##'   distinct `locations`, the `location` of each row and the `variables`, the
+##'   columns of the data that are vectors, without the geometry.
 ##' @noRd
 locate_test_data <- function(data, announce = FALSE,
                              call = rlang::caller_env()) {
@@ -264,6 +452,7 @@ locate_test_data <- function(data, announce = FALSE,
     distance_units <- data$distance_units
     geometry <- st_geometry(data$data)
     projected <- geometry
+    variables <- data_variables(data$data)
   } else {
     if (!inherits(data, "sf")) {
       abort_input("{.arg data} must be an {.cls sf} object or a fit from {.fn glgpm}, not {.obj_type_friendly {data}}.", arg = "data", call = call)
@@ -277,12 +466,27 @@ locate_test_data <- function(data, announce = FALSE,
       check_crs_distortion(geometry, NULL, "data")
       geometry
     }
+    variables <- data_variables(data)
   }
   coordinates <- coordinates_in_units(projected, distance_units)
   indexed <- index_coordinate_rows(coordinates)
   list(geometry = geometry, coordinates = coordinates,
        distance_units = distance_units, crs = st_crs(projected),
-       locations = indexed$coordinates, location = indexed$index)
+       locations = indexed$coordinates, location = indexed$index,
+       variables = variables)
+}
+
+##' The columns of data that are vectors, as a data frame without the geometry
+##'
+##' Kept with the test sets, so that a column can be named later, as in the
+##' `groups` of `plot_cross_validation()`.
+##' @noRd
+data_variables <- function(data) {
+  variables <- as.data.frame(st_drop_geometry(data))
+  kept <- vapply(variables, function(column) {
+    is.atomic(column) && is.null(dim(column))
+  }, logical(1))
+  variables[kept]
 }
 
 ##' Locations in longitude and latitude, in the CRS that `propose_crs()` gives
@@ -382,7 +586,7 @@ format_test_sets <- function(x) {
   )
   sizes <- lengths(lapply(x$sets, `[[`, "test"))
   n_repeats <- max(x$repetition)
-  how <- switch(
+  how <- if (!is.null(x$groups)) describe_group_division(x) else switch(
     x$method,
     leave_one_out = "Leave-one-out, with one location in each test set.",
     random = "Locations divided at random.",
@@ -410,6 +614,35 @@ format_test_sets <- function(x) {
       " maps the test sets, and ", out_fun("assess_prediction"),
       " scores the predictions of models on them."
     ))))
+}
+
+##' How test sets of groups divide them, as a sentence
+##' @noRd
+describe_group_division <- function(x) {
+  n_groups <- nlevels(x$groups)
+  groups <- paste0(n_groups, if (n_groups == 1L) " group" else " groups",
+                   if (!is.null(x$group_variable)) {
+                     paste0(" of ", x$group_variable)
+                   })
+  share <- if (x$fraction < 1) paste0(format(100 * x$fraction), "%")
+  sentence <- if (x$method == "leave_one_out") {
+    paste0("Leave-one-out by groups, with one of the ", groups,
+           " in each test set",
+           if (!is.null(share)) paste0(" and ", share,
+                                       " of its locations held out"))
+  } else {
+    paste0("The ", groups, " divided at random",
+           if (!is.null(share)) paste0(", with ", share, " of the locations ",
+                                       "of each held out"))
+  }
+  n_without <- sum(is.na(x$groups))
+  paste0(sentence, ".",
+         if (n_without) {
+           paste0(" ", format_count(n_without),
+                  if (n_without == 1L) " row" else " rows",
+                  " without a group ", if (n_without == 1L) "is" else "are",
+                  " in every training set.")
+         })
 }
 
 ##' The distances of the test locations from their training data
@@ -459,6 +692,8 @@ read_test_sets <- function(test_sets, fit, call = rlang::caller_env()) {
   n_rows <- length(located$location)
   if (inherits(test_sets, "RiskMap_test_sets")) {
     check_test_set_rows(test_sets, fit, located, call)
+    # Test sets made by an earlier version don't keep the columns of the data.
+    test_sets$variables <- test_sets$variables %||% located$variables
     return(test_sets)
   }
   if (is.character(test_sets)) {
