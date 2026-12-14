@@ -10,6 +10,7 @@ assess_simulation(
   spatial_scale,
   target = identity,
   aggregate = NULL,
+  weights = NULL,
   boundaries = NULL,
   label = NULL,
   objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify"),
@@ -54,8 +55,14 @@ Details.}
 combined into the target of the area, as in \code{\link[=predict.RiskMap]{predict.RiskMap()}}: one
 of \code{"mean"}, \code{"median"}, \code{"sum"}, \code{"min"} and \code{"max"}, or a function
 that receives a location-by-draw matrix and the location weights and
-returns one number for each draw. Locations have equal weights.
-Required only when \code{spatial_scale} includes \code{"area"}.}
+returns one number for each draw. Required only when \code{spatial_scale}
+includes \code{"area"}.}
+
+\item{weights}{\code{NULL} for locations weighted only by their coverage of the
+area, or the name of a numeric column of the prediction grid of
+\code{simulation} with non-negative weights of the locations, such as their
+population, as \code{weights} of \code{\link[=predict.RiskMap]{predict.RiskMap()}}. Used only when
+\code{spatial_scale} includes \code{"area"}.}
 
 \item{boundaries}{An \code{sf} object containing only POLYGON or MULTIPOLYGON geometries, required if \code{spatial_scale} includes \code{"area"}.}
 
@@ -113,6 +120,7 @@ scales assessed.}
 spatial scale.}
 \item{level}{The level of the prediction intervals, when \code{objective}
 includes \code{"coverage"}.}
+\item{weights}{The name of the column of weights, when given.}
 }
 }
 \description{
@@ -163,11 +171,19 @@ monotone, so a target defined on the linear predictor of a given link can
 be written as a function of the mean, as \code{\link[=qlogis]{qlogis()}} gives the logit scale.
 
 The target of an area is \code{aggregate} applied to the targets at the grid
-locations that fall within it, with equal weight, unlike the exact
-fractional coverage used by \code{\link[=predict.RiskMap]{predict.RiskMap()}} with \code{boundaries}. Areas
-without grid locations are left out of the area-level assessment, with a
-warning. Predictive draws are joint within each area, which is all that
-area-level targets need.
+locations within it, which are assigned and weighted as in
+\code{\link[=predict.RiskMap]{predict.RiskMap()}} with \code{boundaries}. A cell of a grid from
+\code{\link[=create_grid]{create_grid()}} counts in each area by the fraction of the cell within it,
+and another location counts whole in the area that contains it. With
+\code{weights}, these fractions are multiplied by the weights of the locations,
+so that for \code{aggregate = "mean"} the target of an area \eqn{A} is
+\deqn{T(A) = \frac{\sum_i w_i c_{iA} T(x_i)}{\sum_i w_i c_{iA}},}
+where \eqn{w_i} is the weight of location \eqn{x_i} and \eqn{c_{iA}} the
+fraction of its cell within \eqn{A}. The true target and the predictive
+draws of an area are aggregated with the same weights. Areas without grid
+locations, or whose locations have a total weight of zero, are left out of
+the area-level assessment, with a warning. Predictive draws are joint
+within each area, which is all that area-level targets need.
 
 Each simulation has its own seed, derived from \code{seed} or, without one,
 from the current random number generator state, and shared by all models

@@ -3225,8 +3225,13 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##'   combined into the target of the area, as in [predict.RiskMap()]: one
 ##'   of `"mean"`, `"median"`, `"sum"`, `"min"` and `"max"`, or a function
 ##'   that receives a location-by-draw matrix and the location weights and
-##'   returns one number for each draw. Locations have equal weights.
-##'   Required only when `spatial_scale` includes `"area"`.
+##'   returns one number for each draw. Required only when `spatial_scale`
+##'   includes `"area"`.
+##' @param weights `NULL` for locations weighted only by their coverage of the
+##'   area, or the name of a numeric column of the prediction grid of
+##'   `simulation` with non-negative weights of the locations, such as their
+##'   population, as `weights` of [predict.RiskMap()]. Used only when
+##'   `spatial_scale` includes `"area"`.
 ##' @param boundaries An `sf` object containing only POLYGON or MULTIPOLYGON geometries, required if `spatial_scale` includes `"area"`.
 ##' @param label The name of the column of `boundaries` that holds distinct
 ##'   names of the areas. If `NULL`, the areas are named `"reg1"`, `"reg2"`
@@ -3275,6 +3280,7 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##'   spatial scale.}
 ##'   \item{level}{The level of the prediction intervals, when `objective`
 ##'   includes `"coverage"`.}
+##'   \item{weights}{The name of the column of weights, when given.}
 ##' }
 ##'
 ##' @details
@@ -3322,11 +3328,19 @@ plot.RiskMap_simulated_surface <- function(x, ...) {
 ##' be written as a function of the mean, as [qlogis()] gives the logit scale.
 ##'
 ##' The target of an area is `aggregate` applied to the targets at the grid
-##' locations that fall within it, with equal weight, unlike the exact
-##' fractional coverage used by [predict.RiskMap()] with `boundaries`. Areas
-##' without grid locations are left out of the area-level assessment, with a
-##' warning. Predictive draws are joint within each area, which is all that
-##' area-level targets need.
+##' locations within it, which are assigned and weighted as in
+##' [predict.RiskMap()] with `boundaries`. A cell of a grid from
+##' [create_grid()] counts in each area by the fraction of the cell within it,
+##' and another location counts whole in the area that contains it. With
+##' `weights`, these fractions are multiplied by the weights of the locations,
+##' so that for `aggregate = "mean"` the target of an area \eqn{A} is
+##' \deqn{T(A) = \frac{\sum_i w_i c_{iA} T(x_i)}{\sum_i w_i c_{iA}},}
+##' where \eqn{w_i} is the weight of location \eqn{x_i} and \eqn{c_{iA}} the
+##' fraction of its cell within \eqn{A}. The true target and the predictive
+##' draws of an area are aggregated with the same weights. Areas without grid
+##' locations, or whose locations have a total weight of zero, are left out of
+##' the area-level assessment, with a warning. Predictive draws are joint
+##' within each area, which is all that area-level targets need.
 ##'
 ##' Each simulation has its own seed, derived from `seed` or, without one,
 ##' from the current random number generator state, and shared by all models
@@ -3372,6 +3386,7 @@ assess_simulation <- function(simulation,
                               spatial_scale,
                               target = identity,
                               aggregate = NULL,
+                              weights = NULL,
                               boundaries = NULL,
                               label = NULL,
                               objective = c("mse", "bias", "coverage",
@@ -3433,6 +3448,15 @@ assess_simulation <- function(simulation,
       abort_input("{.arg boundaries} must be given when {.arg spatial_scale} includes {.val area}.", arg = "boundaries")
     }
     check_data(boundaries, "polygon")
+  }
+  if (!is.null(weights)) {
+    if (!is.character(weights) || length(weights) != 1L || is.na(weights)) {
+      supplied <- describe_value(weights)
+      abort_input("{.arg weights} must be {.code NULL} or the name of one column of the prediction grid, not {supplied}.", arg = "weights")
+    }
+    if (!want_area) {
+      abort_input("{.arg weights} is used only when {.arg spatial_scale} includes {.val area}.", arg = "weights")
+    }
   }
 
   sims <- simulation_assessment_data(simulation)
@@ -3545,9 +3569,26 @@ assess_simulation <- function(simulation,
     if (anyDuplicated(names_reg)) {
       abort_input("The column {.val {label}} of {.arg boundaries} must hold distinct names of areas.", arg = "label")
     }
-    boundaries <- st_transform(boundaries, st_crs(grid))
-    inter <- st_intersects(boundaries, grid)
-    empty <- lengths(inter) == 0
+    # Locations are assigned to the areas as in predict(), with the cells of a
+    # grid from create_grid() weighted by their coverage.
+    assignment <- assign_prediction_locations(
+      grid, st_transform(boundaries, st_crs(grid)), boundaries
+    )
+    location_weights <- assignment$coverage
+    if (!is.null(weights)) {
+      if (!weights %in% names(grid)) {
+        abort_input("{.arg weights} must name a column of the prediction grid of {.arg simulation}, and {.val {weights}} doesn't.", arg = "weights")
+      }
+      supplied_weights <- grid[[weights]][assignment$prediction_row]
+      if (!is.numeric(supplied_weights) || anyNA(supplied_weights) ||
+          any(!is.finite(supplied_weights)) || any(supplied_weights < 0)) {
+        abort_input("The column {.val {weights}} named by {.arg weights} must hold finite, non-negative values.", arg = "weights")
+      }
+      location_weights <- supplied_weights * location_weights
+    }
+    area_rows <- split(seq_along(assignment$prediction_row),
+                       factor(assignment$area_id, levels = seq_len(n_reg)))
+    empty <- lengths(area_rows) == 0
     if (all(empty)) {
       abort_input("No location of the prediction grid of {.arg simulation} falls within the areas of {.arg boundaries}.", arg = "boundaries")
     }
@@ -3555,12 +3596,25 @@ assess_simulation <- function(simulation,
       empty_names <- names_reg[empty]
       riskmap_warn("No grid locations fall within {.val {empty_names}}, so {cli::qty(length(empty_names))}{?it is/they are} left out of the assessment of areas.")
     }
-    areas <- which(!empty)
+    # The weighted aggregations of an area without weight have no value.
+    weighted <- is.character(aggregate) && aggregate %in% c("mean", "median", "sum")
+    unweighted <- !empty & weighted & vapply(area_rows, function(rows) {
+      sum(location_weights[rows]) <= 0
+    }, logical(1))
+    if (all(empty | unweighted)) {
+      abort_input("No area of {.arg boundaries} has a positive total of {.arg weights}.", arg = "weights")
+    }
+    if (any(unweighted)) {
+      unweighted_names <- names_reg[unweighted]
+      riskmap_warn("{.val {unweighted_names}} {cli::qty(length(unweighted_names))}{?has/have} a total weight of zero, so {?it is/they are} left out of the assessment of areas.")
+    }
+    areas <- which(!empty & !unweighted)
     # Joint predictive draws are needed only within each area; areas that
     # share grid locations form one block
+    assessed <- assignment$area_id %in% areas
     groups <- prediction_boundary_groups(
-      list(prediction_row = unlist(inter[areas]),
-           area_id = rep(areas, lengths(inter[areas]))),
+      list(prediction_row = assignment$prediction_row[assessed],
+           area_id = assignment$area_id[assessed]),
       nrow(grid)
     )
   }
@@ -3576,13 +3630,14 @@ assess_simulation <- function(simulation,
   )
 
   # Applies 'aggregate' to the targets of each area, one column per draw, with
-  # equal weights for its locations
+  # the weights of its locations
   summarise_areas <- function(target, context) {
     t(vapply(areas, function(h) {
-      locations <- inter[[h]]
+      rows <- area_rows[[h]]
+      locations <- assignment$prediction_row[rows]
       values <- tryCatch(
         aggregate_prediction_values(target[locations, , drop = FALSE],
-                                    aggregate, rep(1, length(locations))),
+                                    aggregate, location_weights[rows]),
         error = function(e) {
           abort_input("{.arg aggregate} failed for the area {.val {names_reg[h]}} in {context}.", arg = "aggregate", parent = e)
         }
@@ -3823,6 +3878,7 @@ assess_simulation <- function(simulation,
   out$n_units <- c(location = nrow(grid),
                    area = if (want_area) length(areas))[spatial_scale]
   if (want_coverage) out$level <- level
+  out$weights <- weights
   class(out) <- "RiskMap_assess_simulation"
   stamp_version(out)
 }
@@ -4093,8 +4149,11 @@ print.RiskMap_assess_simulation <- function(x, ...) {
   scales <- c(
     location = if (is.na(n_units["location"])) "at the locations" else
       paste("at", out_count(n_units[["location"]], "location")),
-    area = if (is.na(n_units["area"])) "in areas" else
-      paste("in", out_count(n_units[["area"]], "area"))
+    area = paste0(
+      if (is.na(n_units["area"])) "in areas" else
+        paste("in", out_count(n_units[["area"]], "area")),
+      if (is.character(x$weights)) paste(" weighted by", x$weights)
+    )
   )[x$spatial_scale]
   models <- if (n_models) {
     paste0(n_models, if (n_models == 1L) " model" else " models", " (",
@@ -4180,8 +4239,9 @@ print.RiskMap_assess_simulation <- function(x, ...) {
 ##'
 ##' It also holds `reference`, `n_sim`, the number of simulations, `n_units`,
 ##' the number of locations and of areas assessed, `level`, the level of the
-##' prediction intervals, and `fits`, the number of model fits (`n`), of
-##' failed fits (`failed`) and of fits with warnings (`warned`).
+##' prediction intervals, `weights`, the column that weights the locations of
+##' areas, and `fits`, the number of model fits (`n`), of failed fits
+##' (`failed`) and of fits with warnings (`warned`).
 ##'
 ##' @method summary RiskMap_assess_simulation
 ##' @export
@@ -4213,6 +4273,7 @@ summary.RiskMap_assess_simulation <- function(object, reference = NULL, ...) {
   results$n_sim <- object$n_sim
   results$n_units <- object$n_units
   results$level <- object$level
+  results$weights <- object$weights
   if (!is.null(object$fits)) {
     results$fits <- c(n = nrow(object$fits),
                       failed = sum(object$fits$status != "ok"),
@@ -4446,6 +4507,9 @@ print.summary.RiskMap_assess_simulation <- function(x, ...) {
     count <- x$n_units[scale]
     if (length(count) == 1L && !is.na(count)) {
       title <- paste0(title, " (", format_count(count), ")")
+    }
+    if (scale == "area" && is.character(x$weights)) {
+      title <- paste0(title, ", weighted by ", x$weights)
     }
     c("", out_rule(title), format_objective(x[[scale]], x$reference, x$n_sim))
   }))

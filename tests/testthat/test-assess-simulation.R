@@ -581,6 +581,123 @@ test_that("arguments that the objective doesn't use stop", {
   expect_input_error(assess(objective = c("mse", "width")), "objective")
 })
 
+# Areas ------------------------------------------------------------------------
+
+# A grid of 2.5 km cells over a square of 10 km, and two areas whose common
+# edge crosses the second column of cells, 60% of each cell in the west.
+area_square <- function(xmin, xmax) {
+  st_as_sfc(st_bbox(c(xmin = xmin, ymin = 0, xmax = xmax, ymax = 10000),
+                    crs = st_crs(named_grid)))
+}
+cell_grid <- create_grid(st_sf(geometry = area_square(0, 10000)), spacing = 2.5)
+cell_grid$pop <- seq_len(nrow(cell_grid))
+cell_grid$none <- 0
+cell_areas <- st_sf(name = c("west", "east"),
+                    geometry = c(area_square(0, 4000), area_square(4000, 10000)))
+cell_simulation <- simulate_glgpm(edge_model, nsim = 2,
+                                  what = c("data", "surface"),
+                                  prediction_grid = cell_grid, seed = 2)
+
+test_that("areas weight the cells of a grid by their coverage and by weights", {
+  # Draws whose mean is a tenth of the row of the location.
+  offsets <- seq(-1, 1, length.out = 21)
+  local_mocked_bindings(
+    assessment_response_draws = function(fit, grid, include, control_mcmc,
+                                         groups = NULL) {
+      outer(seq_len(nrow(grid)) / 10, offsets, `+`)
+    },
+    .package = "RiskMap"
+  )
+  # The coverage of each area by each cell, from the squares of the cells.
+  cells <- st_buffer(st_geometry(cell_grid), 1250, endCapStyle = "SQUARE")
+  coverage <- sapply(seq_len(nrow(cell_areas)), function(a) {
+    shared <- st_intersection(cells, st_geometry(cell_areas)[a])
+    covered <- numeric(length(cells))
+    covered[st_intersects(cells, st_geometry(cell_areas)[a], sparse = FALSE)[, 1]] <-
+      as.numeric(st_area(shared))
+    covered / 2500^2
+  })
+  expect_equal(colSums(coverage), c(6.4, 9.6))
+  truth <- simulation_assessment_data(cell_simulation)$mean_sim
+  expected_mse <- function(w) {
+    weight <- w * coverage
+    true_areas <- t(weight) %*% truth / colSums(weight)
+    predicted <- drop(t(weight) %*% (seq_len(nrow(cell_grid)) / 10)) /
+      colSums(weight)
+    colMeans((predicted - true_areas)^2)
+  }
+  assess <- function(...) {
+    assess_simulation(cell_simulation, list(model = edge_model),
+                      spatial_scale = "area", aggregate = "mean",
+                      boundaries = cell_areas, label = "name",
+                      objective = "mse", seed = 1, messages = FALSE, ...)
+  }
+  # predict() computes the fractions of the cells to about 1e-5.
+  by_coverage <- assess()
+  expect_equal(by_coverage$objective$area$mse[1, ], expected_mse(1),
+               ignore_attr = TRUE, tolerance = 1e-4)
+  by_population <- assess(weights = "pop")
+  expect_equal(by_population$objective$area$mse[1, ],
+               expected_mse(cell_grid$pop), ignore_attr = TRUE,
+               tolerance = 1e-4)
+  # Cells counted whole in each area they touch would give other values.
+  touched <- (coverage > 0) * 1
+  whole <- t(touched) %*% truth / colSums(touched)
+  expect_false(isTRUE(all.equal(
+    by_coverage$objective$area$mse[1, ],
+    colMeans((drop(t(touched) %*% (seq_len(nrow(cell_grid)) / 10)) /
+                colSums(touched) - whole)^2),
+    tolerance = 1e-4, check.attributes = FALSE
+  )))
+  expect_identical(by_population$weights, "pop")
+  expect_match(squish(capture.output(print(by_population))),
+               "in 2 areas weighted by pop by mean squared error.", fixed = TRUE)
+  expect_match(squish(capture.output(print(summary(by_population)))),
+               "Areas (2), weighted by pop", fixed = TRUE)
+})
+
+test_that("weights must be a column of non-negative values for areas", {
+  assess <- function(...) {
+    assess_simulation(cell_simulation, list(model = edge_model),
+                      objective = "mse", seed = 1, messages = FALSE, ...)
+  }
+  expect_input_error(assess(spatial_scale = "location", weights = "pop"),
+                     "weights", "used only when")
+  by_area <- function(...) {
+    assess(spatial_scale = "area", aggregate = "mean",
+           boundaries = cell_areas, label = "name", ...)
+  }
+  expect_input_error(by_area(weights = c("pop", "none")), "weights")
+  expect_input_error(by_area(weights = "people"), "weights",
+                     "must name a column")
+  expect_input_error(by_area(weights = "none"), "weights",
+                     "positive total")
+  negative <- cell_simulation
+  negative$locations$surface$pop[1] <- -1
+  expect_input_error(
+    assess_simulation(negative, list(model = edge_model),
+                      spatial_scale = "area", aggregate = "mean",
+                      weights = "pop", boundaries = cell_areas, label = "name",
+                      objective = "mse", messages = FALSE),
+    "weights", "non-negative"
+  )
+})
+
+test_that("an area whose locations have no weight is left out", {
+  zero_west <- cell_simulation
+  zero_west$locations$surface$pop[st_coordinates(cell_grid)[, 1] < 4000] <- 0
+  expect_warning(
+    result <- assess_simulation(
+      zero_west, list(model = edge_model), spatial_scale = "area",
+      aggregate = "mean", weights = "pop", boundaries = cell_areas,
+      label = "name", objective = "mse", seed = 1, messages = FALSE
+    ),
+    "\"west\" has a total weight of zero"
+  )
+  expect_identical(result$n_units, c(area = 1L))
+  expect_true(all(is.finite(result$objective$area$mse)))
+})
+
 test_that("summary() and print() of an assessment report fits with warnings", {
   real_glgpm <- glgpm
   local_mocked_bindings(

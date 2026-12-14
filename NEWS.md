@@ -126,6 +126,10 @@ in the source repository.
   measure that its arguments allow, and `summary()` gives each average with its
   Monte Carlo standard error and the differences of the models from
   `reference` over the same simulations (#433).
+- In `assess_simulation()` the locations of an area are assigned and weighted as
+  in `predict()`, so a cell of a grid from `create_grid()` counts by its share
+  within each area, and `weights` weights them, for example by population
+  (#435).
 
 ### Plots, printing and messages
 

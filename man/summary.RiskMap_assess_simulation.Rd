@@ -36,8 +36,9 @@ quantiles of the overall proportion of correct classification.
 
 It also holds \code{reference}, \code{n_sim}, the number of simulations, \code{n_units},
 the number of locations and of areas assessed, \code{level}, the level of the
-prediction intervals, and \code{fits}, the number of model fits (\code{n}), of
-failed fits (\code{failed}) and of fits with warnings (\code{warned}).
+prediction intervals, \code{weights}, the column that weights the locations of
+areas, and \code{fits}, the number of model fits (\code{n}), of failed fits
+(\code{failed}) and of fits with warnings (\code{warned}).
 }
 \description{
 Averages the measures of an assessment from

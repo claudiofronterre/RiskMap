@@ -2253,6 +2253,25 @@ and their `colour` argument changes it.
   error and the delta method for the root mean squared error. It gave the mean
   and standard deviation of the mean squared error (`MSE_mean`, `MSE_sd`) with
   `n_sim` and `n_valid`. The classification is summarised as before.
+- `assess_simulation()` assigns the locations of the prediction grid to the
+  areas and weights them as `predict()` does with `boundaries` (#435). A cell of
+  a grid from `create_grid()` counts in each area by the fraction of the cell
+  within it, and another location counts whole in the area that contains it, or
+  in the first when it lies on a shared edge. The locations were assigned with
+  `st_intersects()` and had equal weights, so a cell counted whole in the area
+  that contained its centre, and not at all when its centre was outside every
+  area, and a location on a shared edge counted in both areas. `weights`, the
+  name of a column of the prediction grid, multiplies the weights of the
+  locations, for example by population, for the true targets and the
+  predictive draws alike. It stops when `spatial_scale` doesn't include
+  `"area"`, when the column is missing or has negative or missing values, and
+  when no area has a positive total weight. An area whose locations have a
+  total weight of zero is left out with a warning, as is one without
+  locations. Overlapping polygons stop, as in `predict()`, where they shared
+  their locations. The result records `weights`, which `print()` and the
+  summary give. Area results change where cells cross the boundaries of areas
+  or locations lie on their edges. The blocks of joint draws follow the areas,
+  so when they change the draws of other areas and locations change as well.
 - In the classification of `assess_simulation()` the lowest class includes the
   first break and values beyond the breaks belong to the end classes, for the
   truth and for the draws, as in the maps of `plot_prediction()`. A true value
