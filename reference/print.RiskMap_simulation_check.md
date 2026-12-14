@@ -6,10 +6,10 @@ and statistic, where the observed value lies among the simulated ones.
 ## Usage
 
 ``` r
-# S3 method for class 'RiskMap_predictive_check'
+# S3 method for class 'RiskMap_simulation_check'
 print(x, ...)
 
-# S3 method for class 'summary.RiskMap_predictive_check'
+# S3 method for class 'summary.RiskMap_simulation_check'
 print(x, ...)
 ```
 

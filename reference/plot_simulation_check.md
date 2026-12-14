@@ -9,9 +9,9 @@ result does.
 ## Usage
 
 ``` r
-plot_predictive_check(x, type = NULL, model = NULL, colour = "#00857F", ...)
+plot_simulation_check(x, type = NULL, model = NULL, colour = "#00857F", ...)
 
-# S3 method for class 'RiskMap_predictive_check'
+# S3 method for class 'RiskMap_simulation_check'
 plot(x, ...)
 ```
 
@@ -43,7 +43,7 @@ plot(x, ...)
 - ...:
 
   For [`plot()`](https://rdrr.io/r/graphics/plot.default.html), the
-  arguments of `plot_predictive_check()`. For `plot_predictive_check()`,
+  arguments of `plot_simulation_check()`. For `plot_simulation_check()`,
   not used, and an error if given, so that a misspelt argument is not
   ignored. Add ggplot2 components to the plot with `+`.
 
@@ -56,7 +56,7 @@ A ggplot2 object, to which components can be added.
 The histograms are those of the simulated datasets, with the models in
 rows, and the vertical line is the observed value. The darker bars are
 the simulated values at or above the observed one, whose proportion
-[summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_predictive_check.md)
+[summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_simulation_check.md)
 gives. The observed value is unusual for the model when it is in a tail
 of the histogram, beyond nearly all of the bars. It doesn't have to be
 in the middle. A bar at the observed value is darker, so the whole
@@ -91,11 +91,11 @@ example_data <- italy_sim[1:100, ]
 fit <- glgpm(y ~ log(pop_dens) + gp(), data = example_data,
              family = "gaussian", messages = FALSE)
 result <- assess_fit(fit, nsim = 199, seed = 1)
-plot_predictive_check(result)
+plot_simulation_check(result)
 
-plot_predictive_check(result, type = "distribution")
+plot_simulation_check(result, type = "distribution")
 
-plot_predictive_check(result, type = "variogram")
+plot_simulation_check(result, type = "variogram")
 
 
 # Only the variogram, which is then what is drawn

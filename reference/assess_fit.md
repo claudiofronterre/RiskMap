@@ -82,7 +82,7 @@ assess_fit(
 
 ## Value
 
-A list of class `RiskMap_predictive_check`, containing
+A list of class `RiskMap_simulation_check`, containing
 
 - observed:
 
@@ -233,10 +233,10 @@ model that seldom gives any.
 
 ## See also
 
-[`plot_predictive_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_predictive_check.md),
+[`plot_simulation_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_simulation_check.md),
 which [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of the
 result also calls,
-[summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_predictive_check.md),
+[summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_simulation_check.md),
 [`to_table()`](https://claudiofronterre.github.io/RiskMap/reference/to_table.md),
 and
 [`simulate_glgpm()`](https://claudiofronterre.github.io/RiskMap/reference/simulate_glgpm.md)
@@ -282,7 +282,7 @@ summary(result)
 #> ℹ At or above is the percentage of simulated values that are equal to the
 #>   observed one or above it. An observed value outside the 95% interval is
 #>   unusual for the model, and 50% is not a target.
-plot_predictive_check(result, type = "variogram")
+plot_simulation_check(result, type = "variogram")
 
 
 # Numbers by name, one of one's own, and the variogram
@@ -291,6 +291,6 @@ describe <- function(data) {
 }
 result <- assess_fit(models, list("sd", describe, "variogram"), nsim = 199,
                      seed = 1)
-plot_predictive_check(result)
+plot_simulation_check(result)
 
 ```

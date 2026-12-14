@@ -2,9 +2,10 @@
 
 Averages the measures of an assessment from
 [`assess_simulation()`](https://claudiofronterre.github.io/RiskMap/reference/assess_simulation.md)
-over the simulations, with their Monte Carlo standard errors, and
-compares each model with a reference model over the simulations where
-both have a result.
+over the simulations, with their Monte Carlo standard errors, compares
+each model with a reference model over the simulations where both have a
+result, and pools the tables of the classification and of the decisions
+on exceeding thresholds over the simulations.
 
 ## Usage
 
@@ -46,17 +47,26 @@ assessed spatial scale (`location` and/or `area`), each holding:
   both have a result (`n`), and the average difference from the
   reference of each measure with its standard error.
 
-- `classify`: for each model, `classify_res`, the average sensitivity,
-  specificity, PPV, NPV and CC by category across simulations,
-  `n_valid`, the number of simulations with a defined value of each
-  metric, `n_sim`, and `cc_summary`, the mean, standard deviation and
-  2.5% and 97.5% quantiles of the overall proportion of correct
-  classification.
+- `classify`: for each model, `metrics`, a data frame with the
+  sensitivity, specificity, PPV and NPV of each class with their
+  standard errors, `correct`, the share of units classified correctly
+  with its standard error, and `n`, the number of simulations with a
+  result.
+
+- `exceedance`: for each threshold, its value (`threshold`), `brier`,
+  the average Brier score of each model with its Monte Carlo standard
+  error, `brier_differences`, the differences from the reference,
+  `decisions`, a data frame with, for each model, true side of the
+  threshold and decided class, the number of units (`count`) and their
+  `share` among the units on that side with its standard error (`se`),
+  and `truly_above`, with, for each model and decided class, the number
+  of units given that decision and the share of them truly above.
 
 It also holds `reference`, `n_sim`, the number of simulations,
 `n_units`, the number of locations and of areas assessed, `level`, the
-level of the prediction intervals, and `fits`, the number of model fits
-(`n`), of failed fits (`failed`) and of fits with warnings (`warned`).
+level of the prediction intervals, `weights`, the column that weights
+the locations of areas, and `fits`, the number of model fits (`n`), of
+failed fits (`failed`) and of fits with warnings (`warned`).
 
 ## Details
 
@@ -81,3 +91,14 @@ of coverage only gives the direction in which the model differs from the
 reference. The better bias is the one nearer zero, and the better
 coverage the one nearer `level`, so that a model with a bias of 0.01
 against -0.02 has a positive difference and is still the less biased.
+
+The tables of decisions and of the classification are pooled over the
+simulations. The share of the units truly on one side of a threshold
+that are given a decision is the number of those units over all
+simulations divided by the number of units on that side, and the
+sensitivity, the specificity, the PPV and the NPV of a class are pooled
+in the same way. The standard error of such a share is that of a ratio
+estimator, which treats the simulations as independent clusters. Unlike
+an average of the shares of the simulations, a pooled share leaves out
+no simulation where a share is undefined, such as one where no unit is
+given a decision.

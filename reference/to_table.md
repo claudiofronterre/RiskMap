@@ -24,10 +24,10 @@ to_table(object, digits = 3, col_names = NULL, reference = NULL, ...)
 # S3 method for class 'summary.RiskMap_cross_validation'
 to_table(object, digits = 3, col_names = NULL, ...)
 
-# S3 method for class 'RiskMap_predictive_check'
+# S3 method for class 'RiskMap_simulation_check'
 to_table(object, digits = 3, col_names = NULL, ...)
 
-# S3 method for class 'summary.RiskMap_predictive_check'
+# S3 method for class 'summary.RiskMap_simulation_check'
 to_table(object, digits = 3, col_names = NULL, ...)
 ```
 
@@ -42,7 +42,7 @@ to_table(object, digits = 3, col_names = NULL, ...)
   an assessment of fits from
   [`assess_fit()`](https://claudiofronterre.github.io/RiskMap/reference/assess_fit.md)
   or its
-  [summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_predictive_check.md),
+  [summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_simulation_check.md),
   a cross-validation from
   [`assess_prediction()`](https://claudiofronterre.github.io/RiskMap/reference/assess_prediction.md)
   or its

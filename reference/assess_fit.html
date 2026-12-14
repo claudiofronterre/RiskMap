@@ -57,7 +57,7 @@ All of them are compared by default, and statistics says which."><meta property=
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Assess models against data simulated from them</h1>
-      <small class="dont-index">Source: <a href="https://github.com/claudiofronterre/RiskMap/blob/main/R/predictive_check.R" class="external-link"><code>R/predictive_check.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/claudiofronterre/RiskMap/blob/main/R/simulation_check.R" class="external-link"><code>R/simulation_check.R</code></a></small>
       <div class="d-none name"><code>assess_fit.Rd</code></div>
     </div>
 
@@ -136,7 +136,7 @@ if it is not set.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list of class <code>RiskMap_predictive_check</code>, containing</p><dl><dt>observed</dt>
+    <p>A list of class <code>RiskMap_simulation_check</code>, containing</p><dl><dt>observed</dt>
 <dd><p>A data frame with the observed <code>value</code> of each <code>statistic</code>
 that is a number for each <code>model</code>.</p></dd>
 
@@ -263,8 +263,8 @@ above theirs, also for a model that seldom gives any.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="plot_predictive_check.html">plot_predictive_check()</a></code>, which <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of the result also calls,
-<a href="summary.RiskMap_predictive_check.html">summary()</a>, <code><a href="to_table.html">to_table()</a></code>, and
+    <div class="dont-index"><p><code><a href="plot_simulation_check.html">plot_simulation_check()</a></code>, which <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of the result also calls,
+<a href="summary.RiskMap_simulation_check.html">summary()</a>, <code><a href="to_table.html">to_table()</a></code>, and
 <code><a href="simulate_glgpm.html">simulate_glgpm()</a></code> for the simulations. <a href="assessment.html">assessment</a> says which function
 answers which question about a model.</p></div>
     </div>
@@ -306,7 +306,7 @@ answers which question about a model.</p></div>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> At or above is the percentage of simulated values that are equal to the</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   observed one or above it. An observed value outside the 95% interval is</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   unusual for the model, and 50% is not a target.</span>
-<span class="r-in"><span><span class="fu"><a href="plot_predictive_check.html">plot_predictive_check</a></span><span class="op">(</span><span class="va">result</span>, type <span class="op">=</span> <span class="st">"variogram"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="plot_simulation_check.html">plot_simulation_check</a></span><span class="op">(</span><span class="va">result</span>, type <span class="op">=</span> <span class="st">"variogram"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="assess_fit-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Numbers by name, one of one's own, and the variogram</span></span></span>
@@ -315,7 +315,7 @@ answers which question about a model.</p></div>
 <span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">assess_fit</span><span class="op">(</span><span class="va">models</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"sd"</span>, <span class="va">describe</span>, <span class="st">"variogram"</span><span class="op">)</span>, nsim <span class="op">=</span> <span class="fl">199</span>,</span></span>
 <span class="r-in"><span>                     seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="plot_predictive_check.html">plot_predictive_check</a></span><span class="op">(</span><span class="va">result</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="plot_simulation_check.html">plot_simulation_check</a></span><span class="op">(</span><span class="va">result</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="assess_fit-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

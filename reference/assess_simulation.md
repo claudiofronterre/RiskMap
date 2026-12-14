@@ -11,10 +11,14 @@ assess_simulation(
   spatial_scale,
   target = identity,
   aggregate = NULL,
+  weights = NULL,
   boundaries = NULL,
   label = NULL,
-  objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify"),
+  objective = c("mse", "bias", "coverage", if (!is.null(breaks)) "classify", if
+    (!is.null(thresholds)) "exceedance"),
   breaks = NULL,
+  thresholds = NULL,
+  probability_breaks = c(0, 0.5, 1),
   level = 0.95,
   control_mcmc = set_control_mcmc(),
   seed = NULL,
@@ -74,13 +78,23 @@ assess_simulation(
   [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md):
   one of `"mean"`, `"median"`, `"sum"`, `"min"` and `"max"`, or a
   function that receives a location-by-draw matrix and the location
-  weights and returns one number for each draw. Locations have equal
-  weights. Required only when `spatial_scale` includes `"area"`.
+  weights and returns one number for each draw. Required only when
+  `spatial_scale` includes `"area"`.
+
+- weights:
+
+  `NULL` for locations weighted only by their coverage of the area, or
+  the name of a numeric column of the prediction grid of `simulation`
+  with non-negative weights of the locations, such as their population,
+  as `weights` of
+  [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md).
+  Used only when `spatial_scale` includes `"area"`, and an error with
+  `aggregate = "min"` or `"max"`, which they don't affect.
 
 - boundaries:
 
-  An `sf` object containing only POLYGON or MULTIPOLYGON geometries,
-  required if `spatial_scale` includes `"area"`.
+  An `sf` object containing only POLYGON or MULTIPOLYGON geometries that
+  don't overlap, required if `spatial_scale` includes `"area"`.
 
 - label:
 
@@ -93,10 +107,12 @@ assess_simulation(
   The measures of predictive performance, one or more of `"mse"`, the
   mean squared error of the predictive mean, `"bias"`, its mean error,
   `"coverage"`, the share of true values within the prediction intervals
-  at `level` and the mean width of those intervals, and `"classify"`,
-  the classification into the classes of `breaks`. By default every
-  measure that the other arguments allow, so the classification only
-  when `breaks` are given.
+  at `level` and the mean width of those intervals, `"classify"`, the
+  classification into the classes of `breaks`, and `"exceedance"`, the
+  decisions on exceeding each of `thresholds` taken from the exceedance
+  probability, with its Brier score. By default every measure that the
+  other arguments allow, so the classification only when `breaks` are
+  given and the decisions only when `thresholds` are given.
 
 - breaks:
 
@@ -108,6 +124,22 @@ assess_simulation(
   classes, so every value has a class. Required if `objective` includes
   `"classify"`, which it does by default when `breaks` are given, and an
   error otherwise.
+
+- thresholds:
+
+  One or more values of the target, each assessed on its own by
+  `"exceedance"`, which they make part of the default `objective`. An
+  error if given when `objective` doesn't include `"exceedance"`.
+
+- probability_breaks:
+
+  The classes of the exceedance probability that give the decisions, at
+  least three strictly increasing probabilities from 0 to 1. A class
+  includes its upper boundary and the lowest class also 0. The default,
+  `c(0, 0.5, 1)`, decides for the more probable side of the threshold,
+  and `c(0, 0.2, 0.8, 1)` leaves the units with a probability between
+  0.2 and 0.8 undecided. Used only when `objective` includes
+  `"exceedance"`, and an error if given otherwise.
 
 - level:
 
@@ -147,8 +179,13 @@ A list of class `RiskMap_assess_simulation`:
   One element per requested `spatial_scale` (`"location"` and/or
   `"area"`). Each holds, for the measures of `objective`, the matrices
   `mse`, `bias`, `coverage` and `width`, with one row per model and one
-  column per simulation, and `classify`, the classification metrics of
-  each model and simulation.
+  column per simulation, `classify`, with, for each model, the
+  classification metrics of each simulation and `counts`, an array of
+  the counts of the true and predicted classes by simulation, and
+  `exceedance`, with, for each threshold, `counts`, an array of the
+  counts of the units by model, true side of the threshold, decided
+  class and simulation, and `brier`, the Brier scores of each model and
+  simulation.
 
 - fits:
 
@@ -174,6 +211,30 @@ A list of class `RiskMap_assess_simulation`:
 
   The level of the prediction intervals, when `objective` includes
   `"coverage"`.
+
+- weights:
+
+  The name of the column of weights, when given.
+
+- probability_breaks:
+
+  The classes of the exceedance probability, with `"exceedance"`.
+
+- areas:
+
+  When areas are assessed, a data frame with one row per model,
+  simulation with a result and area, giving the `area` (its `label`),
+  its true target (`truth`), the predictive mean, and, with
+  `"coverage"`, the limits `lower` and `upper` of the prediction
+  interval and, with `"classify"`, the classes `true_class` and
+  `predicted_class`.
+
+- area_decisions:
+
+  When areas are assessed with `"exceedance"`, a data frame with one row
+  per model, simulation with a result, area and threshold, giving the
+  `exceedance` probability, whether the truth is `above` the threshold
+  and the `decided` class of the probability.
 
 ## Details
 
@@ -213,6 +274,15 @@ cover, so bias goes with the mean squared error and coverage with width.
 [summary()](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_assess_simulation.md)
 averages each measure over the simulations.
 
+For the decisions on exceeding a threshold \\t\\, the exceedance
+probability of a unit is the share of its predictive draws above \\t\\,
+and the decision is the class of that probability in
+`probability_breaks`. Each simulation keeps the counts of the units by
+their true side of \\t\\ and their decision, and the Brier score, the
+mean squared difference between the exceedance probability and 1 for a
+unit truly above or 0 for one below, which scores the probabilities
+without any cut-off.
+
 For classification, the true class of a location or area is the class of
 its true target, and the predicted class is the most probable one, which
 holds the largest share of the predictive draws, with ties going to the
@@ -228,12 +298,29 @@ predictor of a given link can be written as a function of the mean, as
 scale.
 
 The target of an area is `aggregate` applied to the targets at the grid
-locations that fall within it, with equal weight, unlike the exact
-fractional coverage used by
+locations within it, which are assigned and weighted as in
 [`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md)
-with `boundaries`. Areas without grid locations are left out of the
-area-level assessment, with a warning. Predictive draws are joint within
-each area, which is all that area-level targets need.
+with `boundaries`. A cell of a grid from
+[`create_grid()`](https://claudiofronterre.github.io/RiskMap/reference/create_grid.md)
+counts in each area by the fraction of the cell within it, and another
+location counts whole in the area that contains it. With `weights`,
+these fractions are multiplied by the weights of the locations, so that
+for `aggregate = "mean"` the target of an area \\A\\ is \$\$T(A) =
+\frac{\sum_i w_i c\_{iA} T(x_i)}{\sum_i w_i c\_{iA}},\$\$ where \\w_i\\
+is the weight of location \\x_i\\ and \\c\_{iA}\\ the fraction of its
+cell within \\A\\. The true target and the predictive draws of an area
+are aggregated with the same weights. Areas without grid locations are
+left out of the area-level assessment, with a warning, and so are those
+whose locations have a total weight of zero when `aggregate` is
+`"mean"`, `"median"` or `"sum"`. Predictive draws are joint within each
+area, which is all that area-level targets need, and areas that share a
+location are drawn jointly. The cells of a grid from
+[`create_grid()`](https://claudiofronterre.github.io/RiskMap/reference/create_grid.md)
+that cross the boundaries between neighbouring areas join them, so that
+the areas of a country are usually drawn jointly over all their cells,
+whose covariance matrix then sets the memory and time of each
+prediction, as in
+[`predict.RiskMap()`](https://claudiofronterre.github.io/RiskMap/reference/predict.RiskMap.md).
 
 Each simulation has its own seed, derived from `seed` or, without one,
 from the current random number generator state, and shared by all models

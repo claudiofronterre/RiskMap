@@ -168,13 +168,13 @@ predictions by spatial cross-validation and on simulated data.
   : Which function answers which question about a model
 - [`assess_fit()`](https://claudiofronterre.github.io/RiskMap/reference/assess_fit.md)
   : Assess models against data simulated from them
-- [`print(`*`<RiskMap_predictive_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/print.RiskMap_predictive_check.md)
-  [`print(`*`<summary.RiskMap_predictive_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/print.RiskMap_predictive_check.md)
+- [`print(`*`<RiskMap_simulation_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/print.RiskMap_simulation_check.md)
+  [`print(`*`<summary.RiskMap_simulation_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/print.RiskMap_simulation_check.md)
   : Print the assessment of models against simulated data
-- [`summary(`*`<RiskMap_predictive_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_predictive_check.md)
+- [`summary(`*`<RiskMap_simulation_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/summary.RiskMap_simulation_check.md)
   : Summarise the assessment of models against simulated data
-- [`plot_predictive_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_predictive_check.md)
-  [`plot(`*`<RiskMap_predictive_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/plot_predictive_check.md)
+- [`plot_simulation_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_simulation_check.md)
+  [`plot(`*`<RiskMap_simulation_check>`*`)`](https://claudiofronterre.github.io/RiskMap/reference/plot_simulation_check.md)
   : Plot the assessment of models against simulated data
 - [`create_test_sets()`](https://claudiofronterre.github.io/RiskMap/reference/create_test_sets.md)
   : Create test sets for cross-validation

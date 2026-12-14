@@ -145,7 +145,7 @@ in the source repository.
   statistics of the data, their distribution and the variogram of the
   residuals from the covariates with those of datasets simulated from
   the model, which
-  [`plot_predictive_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_predictive_check.md)
+  [`plot_simulation_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_simulation_check.md)
   draws. The statistics can be given by name or as functions.
   [`?assessment`](https://claudiofronterre.github.io/RiskMap/reference/assessment.md)
   says which function answers which question about a model.
@@ -187,6 +187,23 @@ in the source repository.
   with its Monte Carlo standard error and the differences of the models
   from `reference` over the same simulations
   ([\#433](https://github.com/claudiofronterre/RiskMap/issues/433)).
+- In
+  [`assess_simulation()`](https://claudiofronterre.github.io/RiskMap/reference/assess_simulation.md)
+  the locations of an area are assigned and weighted as in
+  [`predict()`](https://rdrr.io/r/stats/predict.html), so a cell of a
+  grid from
+  [`create_grid()`](https://claudiofronterre.github.io/RiskMap/reference/create_grid.md)
+  counts by its share within each area, `weights` weights them, for
+  example by population, and overlapping polygons stop
+  ([\#435](https://github.com/claudiofronterre/RiskMap/issues/435)).
+- [`assess_simulation()`](https://claudiofronterre.github.io/RiskMap/reference/assess_simulation.md)
+  assesses decisions on exceeding `thresholds`, taken from the
+  exceedance probability in the classes of `probability_breaks`, with
+  their Brier score, and keeps the values of each area in `areas` and
+  `area_decisions`. [`summary()`](https://rdrr.io/r/base/summary.html)
+  pools the decision tables and the classification over the simulations,
+  with their standard errors
+  ([\#437](https://github.com/claudiofronterre/RiskMap/issues/437)).
 
 #### Plots, printing and messages
 

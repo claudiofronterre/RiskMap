@@ -7,7 +7,7 @@ simulated values at or above the observed one.
 ## Usage
 
 ``` r
-# S3 method for class 'RiskMap_predictive_check'
+# S3 method for class 'RiskMap_simulation_check'
 summary(object, ...)
 ```
 
@@ -25,7 +25,7 @@ summary(object, ...)
 
 ## Value
 
-A data frame of class `summary.RiskMap_predictive_check` with one row
+A data frame of class `summary.RiskMap_simulation_check` with one row
 for each statistic and model, and the columns `model`, `statistic`,
 `observed`, `median`, `lower`, `upper`, `at_or_above`, the proportion of
 simulated values at or above the observed one, and `n_not_finite`, the
@@ -46,14 +46,14 @@ the observed one, and where there are many of them it can be 1, or near
 [`assess_fit()`](https://claudiofronterre.github.io/RiskMap/reference/assess_fit.md).
 
 The printed summary also says what
-[`plot_predictive_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_predictive_check.md)
+[`plot_simulation_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_simulation_check.md)
 draws when there are no statistics that are numbers, why there is no
 variogram when one was asked for and couldn't be calculated, and, for a
 binomial model whose denominators are all 1, that the prevalences are
 those of the locations. It doesn't say whether the observed distribution
 and variogram are inside their joint envelopes, which depends on how
 wide the envelopes are.
-[`plot_predictive_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_predictive_check.md)
+[`plot_simulation_check()`](https://claudiofronterre.github.io/RiskMap/reference/plot_simulation_check.md)
 draws the envelopes, with the observed curve in another colour where it
 is outside them, and the `outside` columns of the result of
 [`assess_fit()`](https://claudiofronterre.github.io/RiskMap/reference/assess_fit.md)
